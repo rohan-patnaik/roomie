@@ -46,7 +46,7 @@ is being re-run on roomie, and this section fills in as they finish.
 
 | Area | Last run | Result |
 | --- | --- | --- |
-| Unit tests (`ci.yml`) | Not yet | |
+| Unit tests (`ci.yml`) | 2026-11-03 | 706 passed, 0 failed, plus lint, in [41706844902](https://github.com/rohan-patnaik/roomie/actions/runs/41706844902) |
 | Real partitions (`probe.yml`) | Not yet | |
 | Replacing Windows, per system | Not yet | |
 | Casper's partition | Not yet | |
