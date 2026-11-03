@@ -25,7 +25,7 @@ function Get-WebText([string]$Url) {
 function Get-DownloadFolder([string]$Drive) {
     $folder = try { (New-Object -ComObject Shell.Application).Namespace('shell:Downloads').Self.Path } catch { $null }
     if (-not $folder -or -not (Test-Path -LiteralPath $folder)) { $folder = Join-Path $env:USERPROFILE 'Downloads' }
-    if ($Drive -and -not $folder.StartsWith("$Drive`:", [StringComparison]::OrdinalIgnoreCase)) { $folder = "$Drive`:\hop" }
+    if ($Drive -and -not $folder.StartsWith("$Drive`:", [StringComparison]::OrdinalIgnoreCase)) { $folder = "$Drive`:\roomie" }
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     $folder
 }
@@ -138,7 +138,7 @@ function Resolve-Download($Distro) {
             if (-not $m.Success) { throw 'Could not find the Omarchy ISO on omarchy.org.' }
             # Each version has changed its installer, so only those seen installing next to Windows are taken.
             $version = $m.Groups[1].Value
-            if (-not @($OmarchyTried | Where-Object { $version -like $_ }).Count) { throw "omarchy.org now offers version $version, and hop has only tried $(($OmarchyTried -replace '\.\*$') -join ' and ')." }
+            if (-not @($OmarchyTried | Where-Object { $version -like $_ }).Count) { throw "omarchy.org now offers version $version, and roomie has only tried $(($OmarchyTried -replace '\.\*$') -join ' and ')." }
             $sum = [regex]::Match((Get-WebText "$($m.Value).sha256"), '^[0-9a-f]{64}')
             if (-not $sum.Success) { throw 'Could not find the checksum for the Omarchy ISO.' }
             return New-Download $m.Value $sum.Value 0
@@ -313,7 +313,7 @@ function Test-IsoFile([string]$Path) {
     } finally { $stream.Dispose() }
 }
 
-# For projects that publish no checksum, the hash of what hop downloaded itself, kept where only
+# For projects that publish no checksum, the hash of what roomie downloaded itself, kept where only
 # administrators can write. Without it, any ISO-shaped file left at that path would be used.
 $DownloadsRecordPath = Join-Path $StateDir 'downloads.json'
 
@@ -339,7 +339,7 @@ function Get-Iso($Download, [string]$Path) {
     if (Test-Path -LiteralPath $Path) {
         $good = if ($Download.Sha256) { Test-Sha256 $Path $Download.Sha256 } else {
             $remembered = Get-RememberedSha256 $Path
-            if (-not $remembered) { Write-Log "hop didn't download the copy in $Path itself, and there's no checksum to check it against." }
+            if (-not $remembered) { Write-Log "roomie didn't download the copy in $Path itself, and there's no checksum to check it against." }
             $remembered -and (Test-Sha256 $Path $remembered)
         }
         if ($good) {

@@ -6,13 +6,13 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>
     /// UEFI boot entries (the Boot#### and BootNext variables), written directly the way
     /// efibootmgr does on Linux. bcdedit can't do this: a copy of {bootmgr} is a Windows
     /// Boot Manager object, which bcdedit refuses as a one-time boot target.
-    /// Called from the engine scripts as [Hop.Firmware].
+    /// Called from the engine scripts as [Roomie.Firmware].
     /// </summary>
     public sealed class BootEntry
     {
@@ -52,7 +52,7 @@ namespace Hop
         }
 
         /// <summary>
-        /// Fails if hop couldn't add a startup entry, using the same read and write that needs.
+        /// Fails if roomie couldn't add a startup entry, using the same read and write that needs.
         /// Writing BootOrder back unchanged is the one write that leaves the startup menu as it was.
         /// </summary>
         public static void CheckAccess()
@@ -68,13 +68,13 @@ namespace Hop
         {
             EnablePrivilege();
             var order = new List<ushort>(BootOrder());
-            // A number left in BootOrder with no entry behind it would put hop's where that one sits,
+            // A number left in BootOrder with no entry behind it would put roomie's where that one sits,
             // perhaps first, and every restart would then start the installer.
             int number = FreeNumber(order);
             Write(EntryName(number), LoadOption(description, partitionNumber, startLba, sizeLba, new Guid(partitionGuid), path));
 
             // Listing it in BootOrder too makes it show up in the firmware's boot menu (F11 on MSI).
-            // With no BootOrder at all, starting one would make hop's the only thing the firmware tries.
+            // With no BootOrder at all, starting one would make roomie's the only thing the firmware tries.
             if (order.Count > 0)
             {
                 order.Add((ushort)number);

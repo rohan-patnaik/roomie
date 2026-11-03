@@ -1,16 +1,16 @@
-# --- What hop left on this PC ------------------------------------------
-# Everything hop makes is recognisable without the state file: partitions by
-# their labels, startup entries by "(hop)" in their description.
+# --- What roomie left on this PC ------------------------------------------
+# Everything roomie makes is recognisable without the state file: partitions by
+# their labels, startup entries by "(roomie)" in their description.
 
 # What's at the top of a volume, whether or not it has a letter.
 function Get-VolumeEntries($Volume) {
     @([IO.Directory]::GetFileSystemEntries($Volume.Path) | ForEach-Object { [IO.Path]::GetFileName($_) })
 }
 
-# Without a record of making it, a volume with one of hop's names is only hop's if it looks that way:
+# Without a record of making it, a volume with one of roomie's names is only roomie's if it looks that way:
 # as it was formatted, or for the installer, holding a boot loader. Anyone's own files mean it isn't,
 # and so does not being able to look. Windows puts its own folders on any drive.
-function Test-LooksLikeHops($Volume) {
+function Test-LooksLikeRoomies($Volume) {
     $entries = try { @(Get-VolumeEntries $Volume) } catch { Write-Log "Could not look inside $($Volume.FileSystemLabel): $($_.Exception.Message)"; return $false }
     $entries = @($entries | Where-Object { $_ -notin @('System Volume Information', '$RECYCLE.BIN') })
     if (-not $entries.Count) { return $true }
@@ -25,17 +25,17 @@ function Test-EmptyPartition($Partition) {
     try { @(Get-VolumeEntries $volume | Where-Object { $_ -notin @('System Volume Information', '$RECYCLE.BIN') }).Count -eq 0 } catch { $false }
 }
 
-# Looks on every disk hop could have used, because a crash can leave its state file behind or
+# Looks on every disk roomie could have used, because a crash can leave its state file behind or
 # out of date. Off the Windows disk, a label alone isn't enough: the format has to match too,
-# so someone's own drive named LINUXBOOT isn't mistaken for hop's.
-function Get-HopPartitions {
+# so someone's own drive named LINUXBOOT isn't mistaken for roomie's.
+function Get-RoomiePartitions {
     $windowsDisk = (Get-WindowsPartition).DiskNumber
     $state = Read-State
     $recorded = @($state.Partitions | Where-Object { $_ })
     $stateDisk = if ($recorded.Count) { Get-StateDisk $state }
-    foreach ($disk in @(Get-HopDisks)) {
-        # Offsets and sizes are only hop's on the disk they were recorded on. The same layout on another
-        # disk, which a cloned or matching drive easily has, must still look exactly like hop's to go.
+    foreach ($disk in @(Get-RoomieDisks)) {
+        # Offsets and sizes are only roomie's on the disk they were recorded on. The same layout on another
+        # disk, which a cloned or matching drive easily has, must still look exactly like roomie's to go.
         $recordedHere = $recorded.Count -and $disk.Number -eq $stateDisk
         foreach ($partition in @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue)) {
             $volume = try { $partition | Get-Volume -ErrorAction SilentlyContinue } catch { $null }
@@ -45,7 +45,7 @@ function Get-HopPartitions {
                 if ($volume.FileSystemType -ne $format) { continue }
             }
             $isRecorded = $recordedHere -and @($recorded | Where-Object { [int64]$_.Offset -eq [int64]$partition.Offset -and [int64]$_.Size -eq [int64]$partition.Size }).Count -gt 0
-            if (-not $isRecorded -and -not (Test-LooksLikeHops $volume)) { continue }
+            if (-not $isRecorded -and -not (Test-LooksLikeRoomies $volume)) { continue }
             [pscustomobject]@{ Partition = $partition; Label = $volume.FileSystemLabel; Letter = $volume.DriveLetter }
         }
     }
@@ -59,16 +59,16 @@ function Get-LeftoverList {
         $disk = Get-DiskLabel (Get-Disk -Number $Partition.DiskNumber)
         "**$Name**, $([int][math]::Round([int64]$Partition.Size / 1GB)) GB$(if ($letter) { ", drive $letter`:" }), on $disk"
     }
-    foreach ($found in @(Get-HopPartitions)) { & $describe $found.Partition $found.Label }
+    foreach ($found in @(Get-RoomiePartitions)) { & $describe $found.Partition $found.Label }
     foreach ($partition in @(Get-RecordedPartitions (Read-State) @('installer', 'live', 'root', 'boot'))) { & $describe $partition 'An unfinished partition' }
-    foreach ($id in @(Get-FirmwareEntries) + @(Get-BcdEntries)) { if ($null -ne $id) { "hop's entry in the startup menu" } }
+    foreach ($id in @(Get-FirmwareEntries) + @(Get-BcdEntries)) { if ($null -ne $id) { "roomie's entry in the startup menu" } }
 }
 
 function Get-FirmwareEntries {
-    try { @($EntryMarkers | ForEach-Object { [Hop.Firmware]::FindEntries($_) }) } catch { Write-Log "Could not read startup entries: $($_.Exception.Message)"; @() }
+    try { @($EntryMarkers | ForEach-Object { [Roomie.Firmware]::FindEntries($_) }) } catch { Write-Log "Could not read startup entries: $($_.Exception.Message)"; @() }
 }
 
-# Earlier hop builds made startup entries with bcdedit; those live in the BCD store.
+# Earlier roomie builds made startup entries with bcdedit; those live in the BCD store.
 function Get-BcdEntries {
     $text = try { Invoke-Bcdedit /enum all } catch { '' }
     foreach ($block in ($text -split '(?:\r?\n){2,}')) {
@@ -83,10 +83,10 @@ function Get-BcdEntries {
 # 'installed' the installer is still here, and Linux has been installed from it
 # 'unsure'   the installer is still here, with a new Linux partition but no boot loader for it
 # 'leftover' something from an earlier attempt is left behind
-# 'none'     nothing from hop on this PC
+# 'none'     nothing from roomie on this PC
 function Get-InstallStatus {
     $state = Read-State
-    $partitions = @(Get-HopPartitions)
+    $partitions = @(Get-RoomiePartitions)
     $entries = @(Get-FirmwareEntries)
     $installer = $partitions | Where-Object { $_.Label -in $InstallerLabels } | Select-Object -First 1
     # Finished copying is what counts. The startup entry isn't required: some firmwares
@@ -126,9 +126,9 @@ function Test-LinuxInstalled($State) {
     @(Get-LinuxPartitions $partitions | Where-Object { $_.Guid -notin @($State.LinuxBefore) -and $_.Guid -notin $casper }).Count -gt 0
 }
 
-# The partition casper made for its logs when this setup's installer started, on a build of hop that
+# The partition casper made for its logs when this setup's installer started, on a build of roomie that
 # didn't tell it not to. See Get-CasperBoot. It isn't Linux, and it's holding Linux's space. A partition
-# called writable could be anyone's, so everything has to point at this: hop did start the installer,
+# called writable could be anyone's, so everything has to point at this: roomie did start the installer,
 # the partition is new since, it's after the installer, it's the last on the disk, it starts just where
 # casper would put it, it has casper's type, and it holds casper's file system. Or none at all,
 # because casper's mkfs loses a race on some boots, as seen on elementary OS.
@@ -151,11 +151,11 @@ function Get-CasperPartition($State, $Partitions) {
 }
 
 function Test-CasperContents($Partition) {
-    $head = try { [Hop.DiskProbe]::ReadHead($Partition.DiskNumber, [int64]$Partition.Offset) } catch {
+    $head = try { [Roomie.DiskProbe]::ReadHead($Partition.DiskNumber, [int64]$Partition.Offset) } catch {
         Write-Log "Could not read partition $($Partition.PartitionNumber): $($_.Exception.Message)"
         return $false
     }
-    [Hop.DiskProbe]::ExtLabel($head) -ceq 'writable' -or [Hop.DiskProbe]::IsBlank($head)
+    [Roomie.DiskProbe]::ExtLabel($head) -ceq 'writable' -or [Roomie.DiskProbe]::IsBlank($head)
 }
 
 function Remove-CasperPartition($State) {
@@ -170,9 +170,9 @@ function Remove-CasperPartition($State) {
 
 function Get-VolumeOf($Partition) { try { $Partition | Get-Volume -ErrorAction SilentlyContinue } catch { $null } }
 
-function Read-PartitionHead($Partition) { [Hop.DiskProbe]::ReadHead($Partition.DiskNumber, [int64]$Partition.Offset) }
+function Read-PartitionHead($Partition) { [Roomie.DiskProbe]::ReadHead($Partition.DiskNumber, [int64]$Partition.Offset) }
 
-# Partitions hop recorded but may not have got as far as labelling, for example when formatting
+# Partitions roomie recorded but may not have got as far as labelling, for example when formatting
 # failed. It takes all of this to count: no file system Windows knows, a type that doesn't say Linux,
 # and nothing written at its start. Windows can't read ext4 either, and a Linux installer may have
 # been there since. Not being able to look means it stays. Before the copy has finished and any restart,
@@ -194,7 +194,7 @@ function Get-RecordedPartitions($State, [string[]]$Roles) {
             Write-Log "Could not read partition $($partition.PartitionNumber), so it stays: $($_.Exception.Message)"
             continue
         }
-        if ([Hop.DiskProbe]::IsBlank($head)) { $partition }
+        if ([Roomie.DiskProbe]::IsBlank($head)) { $partition }
     }
 }
 
@@ -202,7 +202,7 @@ function Get-RecordedPartitions($State, [string[]]$Roles) {
 # it takes the old one's place, and its name can't be guessed, so nothing can be waiting there.
 function Write-StateFile([string]$Path, [string]$Text) {
     $folder = Split-Path $Path -Parent
-    if (-not (Test-Path -LiteralPath $folder)) { [void][Hop.StateFolder]::Protect($folder, $true) }
+    if (-not (Test-Path -LiteralPath $folder)) { [void][Roomie.StateFolder]::Protect($folder, $true) }
     $temporary = Join-Path $folder ([IO.Path]::GetRandomFileName())
     $bytes = (New-Object Text.UTF8Encoding($true)).GetBytes($Text)
     $preamble = (New-Object Text.UTF8Encoding($true)).GetPreamble()
@@ -227,9 +227,9 @@ function Save-State($State) {
 function Read-State {
     $path = @($StatePath, $LegacyStatePath) | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $path) { return }
-    # hop.exe checked this as it started, but anyone can make that folder at any time, and it has no state file of its own to be found first.
-    if ($path -eq $LegacyStatePath -and -not ([Hop.StateFolder]::IsTrusted((Split-Path $path -Parent)) -and [Hop.StateFolder]::IsTrusted($path))) {
-        Write-Log "Ignoring $path, because hop can't trust who made it."
+    # roomie.exe checked this as it started, but anyone can make that folder at any time, and it has no state file of its own to be found first.
+    if ($path -eq $LegacyStatePath -and -not ([Roomie.StateFolder]::IsTrusted((Split-Path $path -Parent)) -and [Roomie.StateFolder]::IsTrusted($path))) {
+        Write-Log "Ignoring $path, because roomie can't trust who made it."
         return
     }
     try { Get-Content -LiteralPath $path -Raw | ConvertFrom-Json }

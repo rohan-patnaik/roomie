@@ -1,14 +1,14 @@
 <#
-    hop engine. Loaded into an in-process PowerShell runspace by hop.exe,
+    roomie engine. Loaded into an in-process PowerShell runspace by roomie.exe,
     which passes $Sync (a synchronized hashtable) for progress: Status, Percent,
     Stage and Log.
 
     How it works (what a USB installer does, but on the internal disk):
       1. Download the official ISO and check its checksum.
-      2. Shrink the chosen drive and make room for Linux plus a small FAT32 "HOPINSTALL" partition.
-      3. Copy the ISO's files onto HOPINSTALL.
-      4. Add a UEFI boot entry for HOPINSTALL and boot it once on the next restart.
-    The Linux installer then runs from HOPINSTALL and installs into the room made.
+      2. Shrink the chosen drive and make room for Linux plus a small FAT32 "ROOMIEINST" partition.
+      3. Copy the ISO's files onto ROOMIEINST.
+      4. Add a UEFI boot entry for ROOMIEINST and boot it once on the next restart.
+    The Linux installer then runs from ROOMIEINST and installs into the room made.
 
     The catalog says how each system's live ISO finds its files, and a chosen ISO has
     to be Ubuntu-style ("casper"). No file in the ISO may be 4 GB or larger (FAT32
@@ -17,25 +17,25 @@
 
 $ErrorActionPreference = 'Stop'
 
-# This app used to be called LinuxHop. What those builds left on a PC is still
+# This app used to be called LinuxRoomie. What those builds left on a PC is still
 # recognised, so it can be used or undone; only the new names are ever written.
 # Not $env:ProgramData, because the account's own settings can change that for an elevated process too.
 $ProgramData = [Environment]::GetFolderPath('CommonApplicationData')
-$StateDir = Join-Path $ProgramData 'hop'
+$StateDir = Join-Path $ProgramData 'roomie'
 $StatePath = Join-Path $StateDir 'state.json'
 $LogDir = Join-Path $StateDir 'logs'
-$LogPath = Join-Path $LogDir ('hop-{0:yyyy-MM-dd}.log' -f (Get-Date))
-$LegacyStatePath = Join-Path $ProgramData 'LinuxHop\state.json'
-$InstallerLabel = 'HOPINSTALL'
-$InstallerLabels = @($InstallerLabel, 'LINUXHOP')
-$LiveLabel = 'HOPLIVE'     # the second partition, for a live image FAT32 can't hold
+$LogPath = Join-Path $LogDir ('roomie-{0:yyyy-MM-dd}.log' -f (Get-Date))
+$LegacyStatePath = Join-Path $ProgramData 'LinuxRoomie\state.json'
+$InstallerLabel = 'ROOMIEINST'
+$InstallerLabels = @($InstallerLabel, 'LINUXROOMIE')
+$LiveLabel = 'ROOMIELIVE'     # the second partition, for a live image FAT32 can't hold
 $BootLabel = 'LINUXBOOT'
 $RootLabel = 'LINUXROOT'
-$EspFolder = 'EFI\hop'   # on Windows' EFI partition
-$EspFolders = @($EspFolder, 'EFI\linuxhop')
-$EntryMarker = '(hop)'
-$EntryMarkers = @($EntryMarker, '(LinuxHop)')
-$EntryPattern = '\((hop|LinuxHop)\)'
+$EspFolder = 'EFI\roomie'   # on Windows' EFI partition
+$EspFolders = @($EspFolder, 'EFI\linuxroomie')
+$EntryMarker = '(roomie)'
+$EntryMarkers = @($EntryMarker, '(LinuxRoomie)')
+$EntryPattern = '\((roomie|LinuxRoomie)\)'
 $WindowsReserve = 8GB    # free space Windows keeps on top of what it already uses
 $MinLinuxGB = 25
 $ShrinkMargin = 1GB       # kept between what's planned and how far Windows says it can shrink a drive
@@ -57,8 +57,8 @@ function Write-Log([string]$Message) {
     # The log outlives the app, for bug reports. Failing to write it must never stop an install.
     try {
         if (-not (Test-Path -LiteralPath $LogDir)) {
-            # hop.exe made the folder as it started, so this is only if it's been deleted since.
-            if (-not (Test-Path -LiteralPath $StateDir)) { [void][Hop.StateFolder]::Protect($StateDir, $true) }
+            # roomie.exe made the folder as it started, so this is only if it's been deleted since.
+            if (-not (Test-Path -LiteralPath $StateDir)) { [void][Roomie.StateFolder]::Protect($StateDir, $true) }
             New-Item -ItemType Directory -Path $LogDir | Out-Null
         }
         Add-Content -LiteralPath $LogPath -Value $line -Encoding UTF8
@@ -84,6 +84,6 @@ function Set-ByteProgress([int64]$Done, [int64]$Total) {
     $Sync.Percent = if ($Total -gt 0) { [int][math]::Min([double]100, 100.0 * $Done / $Total) } else { -1 }
 }
 
-$LinuxSignatures = @('ext', 'btrfs', 'xfs', 'luks', 'lvm', 'swap')   # from [Hop.DiskProbe]
+$LinuxSignatures = @('ext', 'btrfs', 'xfs', 'luks', 'lvm', 'swap')   # from [Roomie.DiskProbe]
 $EspType = '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}'
 $BasicDataType = '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}'

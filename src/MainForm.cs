@@ -4,9 +4,9 @@ using System.Drawing;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>
     /// One window, one sentence, one drive, one button. Every state reuses the same
@@ -45,18 +45,18 @@ namespace Hop
         List<Distro> catalog;
         StartupInfo startup;
         DriveChoice target;       // where Linux goes
-        string pickedDownload;    // the drive chosen for the download, if not left to hop
+        string pickedDownload;    // the drive chosen for the download, if not left to roomie
         Distro selected;
         string isoPath;
         int linuxGB = 60;
 
-        /// <summary>Some installers won't start with less than hop's own least.</summary>
+        /// <summary>Some installers won't start with less than roomie's own least.</summary>
         int MinLinuxGB => Math.Max(SmallestLinuxGB, selected?.MinGB ?? 0);
 
         Distro prepared;          // what the ready screen is about
         bool busy, installing, working, cancelling, showingLog;
         bool reading;             // what's running only reads the PC, so closing can just stop it
-        string closeRefused;      // why hop wouldn't close, which stays on screen during the install
+        string closeRefused;      // why roomie wouldn't close, which stays on screen during the install
         int screen;               // goes up each time a screen is drawn, so that a late answer can tell it's been replaced
         bool fullDisk;            // set only by typing the word on the last screen of replacing Windows
         string shownStatus;
@@ -71,8 +71,8 @@ namespace Hop
 
         public MainForm()
         {
-            Text = "hop";
-            using (var stream = typeof(MainForm).Assembly.GetManifestResourceStream("Hop.Icon.ico"))
+            Text = "roomie";
+            using (var stream = typeof(MainForm).Assembly.GetManifestResourceStream("Roomie.Icon.ico"))
                 Icon = new Icon(stream);
             FormBorderStyle = FormBorderStyle.None;
             AutoScaleMode = AutoScaleMode.None;
@@ -106,7 +106,7 @@ namespace Hop
             eraseWord.ForeColor = Ink;
             eraseWord.TextChanged += (s, e) => onEraseWord?.Invoke();
             removeAll = new OptionRow("Linux isn't installed yet",
-                "Remove hop's partitions and startup entry, and free the space.", width);
+                "Remove roomie's partitions and startup entry, and free the space.", width);
             removeInstaller = new OptionRow("Linux is installed",
                 "Remove only the installer and its startup entry. Linux stays.", width);
             removeAll.Chosen += (s, e) => PickUndo(removeAll);
@@ -160,8 +160,8 @@ namespace Hop
             var g = e.Graphics;
             Prepare(g);
             var font = Theme.Font(13, true);
-            DrawImageFit(g, Theme.Logo("hop"), new RectangleF(S(Gutter), (S(TitleHeight) - S(16)) / 2f, S(16), S(16)));
-            TextKit.Draw(g, "hop", font, Tertiary, S(Gutter) + S(22), TextKit.BaselineIn(font, 0, S(TitleHeight)));
+            DrawImageFit(g, Theme.Logo("roomie"), new RectangleF(S(Gutter), (S(TitleHeight) - S(16)) / 2f, S(16), S(16)));
+            TextKit.Draw(g, "roomie", font, Tertiary, S(Gutter) + S(22), TextKit.BaselineIn(font, 0, S(TitleHeight)));
             if (!Native.IsWindows11)
                 using (var pen = new Pen(Hairline)) g.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
         }
@@ -276,7 +276,7 @@ namespace Hop
 
         /// <summary>
         /// The install holds the engine until it stops, so that comes first. A stop that hangs can't
-        /// keep hop open: Make room's settings then go back the next time hop opens.
+        /// keep roomie open: Make room's settings then go back the next time roomie opens.
         /// </summary>
         void RestoreRoomBeforeExit()
         {
@@ -295,7 +295,7 @@ namespace Hop
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e);
-            // hop asked for this restart. Refusing would have Windows say hop is preventing it,
+            // roomie asked for this restart. Refusing would have Windows say roomie is preventing it,
             // and Make room carries on afterwards, so nothing goes back yet.
             if (e.CloseReason == CloseReason.WindowsShutDown && engine != null && engine.RoomRestarting) return;
             if (!busy)
@@ -311,7 +311,7 @@ namespace Hop
                 Environment.Exit(0);
             }
             e.Cancel = true;
-            closeRefused = "hop is changing the disk. Close it once it finishes.";
+            closeRefused = "roomie is changing the disk. Close it once it finishes.";
             note.Set(closeRefused, Danger);
         }
     }

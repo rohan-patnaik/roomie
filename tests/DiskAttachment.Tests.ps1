@@ -1,6 +1,6 @@
 # Unit tests for telling a disk inside the PC from a Thunderbolt or USB4 one. In a file of their own because
 # the other test files stand in for Get-DiskAttachment. No real Thunderbolt hardware has been tried:
-# these only say what hop does with the answers Windows is documented to give.
+# these only say what roomie does with the answers Windows is documented to give.
 
 BeforeAll {
     . (Join-Path $PSScriptRoot 'Load-Engine.ps1')

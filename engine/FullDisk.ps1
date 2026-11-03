@@ -1,5 +1,5 @@
 # --- Replacing Windows --------------------------------------------------------
-# hop never erases anything here. It makes the same installer partition as ever, on the disk
+# roomie never erases anything here. It makes the same installer partition as ever, on the disk
 # Windows is on, and asks the live system to copy itself to memory so that it lets go of that
 # disk. The Linux installer does the erasing, if and when someone chooses that there. Until
 # then Windows is untouched, and Undo works as it does for any other install.
@@ -24,8 +24,8 @@ function Get-FullDiskMemoryBlocker($Distro, [int64]$IsoBytes) {
 
 # Why Windows can't be replaced with this system on this PC, in plain words, or nothing.
 function Get-FullDiskBlocker($Distro) {
-    if (-not $Distro.FullDisk) { return "hop hasn't shown that replacing Windows works with $($Distro.Name), so it doesn't offer it. You can still install it next to Windows." }
-    if ($Distro.SecureBootOff -and (Test-SecureBoot)) { return "$($Distro.Name) doesn't start with Secure Boot on. Turn off Secure Boot in the BIOS and open hop again." }
+    if (-not $Distro.FullDisk) { return "roomie hasn't shown that replacing Windows works with $($Distro.Name), so it doesn't offer it. You can still install it next to Windows." }
+    if ($Distro.SecureBootOff -and (Test-SecureBoot)) { return "$($Distro.Name) doesn't start with Secure Boot on. Turn off Secure Boot in the BIOS and open roomie again." }
     $windows = Get-WindowsPartition
     $disk = Get-Disk -Number $windows.DiskNumber
     $reason = Get-DriveBlocker $disk $windows -Windows
@@ -33,10 +33,10 @@ function Get-FullDiskBlocker($Distro) {
     if ($disk.BusType -eq 'RAID') { return "This PC's drive is in RAID or Intel RST mode, which most Linux installers can't see. Change that in the BIOS first, which needs care while Windows is still on it." }
     $leastGB = [math]::Max([int]$MinLinuxGB, [int]$Distro.MinGB)
     if ([int64]$disk.Size -lt [int64]$leastGB * 1GB) { return "$(Get-DiskLabel $disk) is too small for $($Distro.Name). It needs at least $leastGB GB." }
-    # Erasing this disk then wouldn't take the startup files with it, and hop hasn't tried that.
+    # Erasing this disk then wouldn't take the startup files with it, and roomie hasn't tried that.
     $esp = try { Get-WindowsEsp } catch { $null }
-    if (-not $esp -or $esp.DiskNumber -ne $windows.DiskNumber) { return 'Windows starts from a different disk from the one it is on, so hop can''t tell what erasing it would leave behind. You can still install Linux next to Windows.' }
-    # The name and size are all hop can give the Linux installer's list, which then can't tell these apart.
+    if (-not $esp -or $esp.DiskNumber -ne $windows.DiskNumber) { return 'Windows starts from a different disk from the one it is on, so roomie can''t tell what erasing it would leave behind. You can still install Linux next to Windows.' }
+    # The name and size are all roomie can give the Linux installer's list, which then can't tell these apart.
     $sameGB = Get-DiskGB $disk
     $twin = @(Get-Disk | Where-Object { $_.Number -ne $disk.Number -and (Get-DiskLabel $_) -eq (Get-DiskLabel $disk) -and (Get-DiskGB $_) -eq $sameGB })
     if ($twin.Count) { return "This PC has more than one disk called $(Get-DiskLabel $disk) ($sameGB GB). The Linux installer's list wouldn't show which of them holds Windows, and the wrong one could be erased. Disconnect the other one first, or install Linux next to Windows." }
@@ -44,7 +44,7 @@ function Get-FullDiskBlocker($Distro) {
 }
 
 
-# Whether BitLocker is on for a drive. Win32_EncryptableVolume only answers an administrator, which hop is.
+# Whether BitLocker is on for a drive. Win32_EncryptableVolume only answers an administrator, which roomie is.
 function Test-DriveEncrypted([string]$Letter) {
     try {
         $volume = Get-CimInstance -Namespace 'root/CIMV2/Security/MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume `
@@ -75,7 +75,7 @@ function Format-VolumeList($Volumes) {
     @($Volumes | ForEach-Object { if ($_.Name) { "**$($_.What)** ($($_.Name), $($_.SizeGB) GB)" } else { "**$($_.What)** ($($_.SizeGB) GB)" } }) -join ', '
 }
 
-# Folders on an EFI partition holding a Linux boot loader, and not hop's. Makers' own folders, such as
+# Folders on an EFI partition holding a Linux boot loader, and not roomie's. Makers' own folders, such as
 # \EFI\Dell, have no such file, and aren't systems.
 function Get-EspLoaderFolders([string]$Root) {
     $keep = @('Microsoft', 'Boot') + @($EspFolders | ForEach-Object { Split-Path $_ -Leaf })
@@ -117,7 +117,7 @@ function Get-FullDiskPlan([string]$DistroId, [string]$Target) {
     # Better to refuse than to promise other systems are safe without having looked.
     try { $plan.StopsStarting = @(Get-SystemsOnWindowsEsp) } catch {
         Write-Log "Could not read what starts from the EFI partition: $($_.Exception.Message)"
-        $plan.Blocker = "hop couldn't read what starts from this disk's EFI partition, so it can't say what erasing the disk would stop. You can still install Linux next to Windows."
+        $plan.Blocker = "roomie couldn't read what starts from this disk's EFI partition, so it can't say what erasing the disk would stop. You can still install Linux next to Windows."
         return $plan
     }
 
@@ -137,7 +137,7 @@ function Get-FullDiskPlan([string]$DistroId, [string]$Target) {
         $(if ($stops) { "**These stop starting:** $stops. They start from the EFI partition on this disk, which goes too. Whatever of theirs is on another disk stays, but won't start until it's repaired." })
         "**Back up what you want to keep first.** A BitLocker recovery key won't help afterwards: an erased drive has nothing left to unlock."
         $(if ($others.Count) { "**$(if ($stops) { 'What''s stored on other disks stays' } else { 'Other disks stay as they are' }):** $($others -join ', ')." } else { "This PC has no other disk, so nothing else is left to keep a copy on." })
-        "**Nothing is erased yet.** hop only makes the installer. The Linux installer erases the disk when you choose that there, after the PC restarts. Undo works until then."
+        "**Nothing is erased yet.** roomie only makes the installer. The Linux installer erases the disk when you choose that there, after the PC restarts. Undo works until then."
     ) | Where-Object { $_ }
     $plan
 }
@@ -153,7 +153,7 @@ function Assert-FullDiskIso($Distro, $Iso) {
     $reason = Get-FullDiskMemoryBlocker $Distro $Iso.Bytes
     if ($reason) { throw $reason }
     if (-not (Test-BootConfigKnown $Distro "$($Iso.Letter):\" -FullDisk)) {
-        throw "This version of $($Distro.Name) starts in a way hop doesn't know yet, so it couldn't let go of the disk. Nothing has been changed. You can still install it next to Windows."
+        throw "This version of $($Distro.Name) starts in a way roomie doesn't know yet, so it couldn't let go of the disk. Nothing has been changed. You can still install it next to Windows."
     }
 }
 
@@ -168,7 +168,7 @@ function Get-FullDiskSteps($Distro, $Place) {
         Steps = @($steps | ForEach-Object { $_ -replace '\{DISK\}', $disk })
         Notes = @(
             "If **$disk** isn't offered or the installer says it's in use, don't force it. Turn the PC off and on to get back to Windows, which is still there."
-            'If the PC starts Windows again or shows a security error, turn off Secure Boot in the BIOS, then open hop and restart again.')
+            'If the PC starts Windows again or shows a security error, turn off Secure Boot in the BIOS, then open roomie and restart again.')
         FullDisk = $true
     }
 }

@@ -21,9 +21,9 @@ function Use-Esp([scriptblock]$Action) {
     try { & $Action "$($letter):\" } finally { & mountvol.exe "$($letter):" /d | Out-Null }
 }
 
-function Get-BootEntries { [Hop.Firmware]::ListEntries() }
+function Get-BootEntries { [Roomie.Firmware]::ListEntries() }
 
-function Remove-FirmwareEntry([int]$Number) { [Hop.Firmware]::DeleteBootEntry($Number) }
+function Remove-FirmwareEntry([int]$Number) { [Roomie.Firmware]::DeleteBootEntry($Number) }
 
 # Looks on every disk: Windows on a second drive often starts from the first drive's EFI partition.
 # The one this Windows started from comes first, which is the one Use-Esp opens, so the boot loader
@@ -46,7 +46,7 @@ function Get-WindowsEsp {
 }
 
 # Windows' EFI partition is small, and other systems may have filled it. $LinuxMB is what the Linux
-# installer will add there later, for those whose installer doesn't notice when it runs out. hop's own
+# installer will add there later, for those whose installer doesn't notice when it runs out. roomie's own
 # boot loader doesn't count against it, because it's replaced by what's about to be copied.
 function Get-OwnLoaderBytes([string]$Root) {
     [int64]$bytes = 0
@@ -67,9 +67,9 @@ function Assert-EspRoom([string]$Root, [string]$Source, [int]$LinuxMB = 0) {
 
 # Security software can block this partition. Finding out now costs nothing; after the disk has changed it costs a lot.
 function Assert-EspWritable([string]$Root) {
-    $probe = Join-Path $Root 'EFI\hop-write-test.tmp'
+    $probe = Join-Path $Root 'EFI\roomie-write-test.tmp'
     try {
-        Set-Content -LiteralPath $probe -Value 'hop'
+        Set-Content -LiteralPath $probe -Value 'roomie'
         Remove-Item -LiteralPath $probe -Force
     } catch {
         throw "Couldn't write to the EFI system partition ($($_.Exception.Message)). Security software may be blocking it: turn that off for a moment and try again."
@@ -96,8 +96,8 @@ function Get-EditedBootConfig($Distro, [string]$Text, [switch]$FullDisk) {
     $Text
 }
 
-# Whether this ISO's boot files are the ones hop knows how to edit. The first edit is what points the
-# live system at the installer partition, or stops casper taking Linux's space, so hop can't do without it.
+# Whether this ISO's boot files are the ones roomie knows how to edit. The first edit is what points the
+# live system at the installer partition, or stops casper taking Linux's space, so roomie can't do without it.
 # A new release could change this, and it's better found before the disk changes.
 function Test-BootConfigKnown($Distro, [string]$Root, [switch]$FullDisk) {
     $known = -not $Distro.BootEdits
@@ -108,7 +108,7 @@ function Test-BootConfigKnown($Distro, [string]$Root, [switch]$FullDisk) {
         }
     }
     if (-not $known -or -not $FullDisk) { return $known }
-    # On the ISO, whose config has none of hop's changes yet, so the result is what really counts.
+    # On the ISO, whose config has none of roomie's changes yet, so the result is what really counts.
     foreach ($file in @(Get-BootConfigFiles $Distro $Root -FullDisk)) {
         $edited = Get-EditedBootConfig $Distro (Read-BootConfig $file.FullName) -FullDisk
         if ($edited -match "(^|\s)$([regex]::Escape($Distro.FullDisk.Word))(\s|$)") { return $true }
@@ -172,7 +172,7 @@ function Get-EspShellScript($Distro) {
         'endfor')
 }
 
-# Fills \EFI\hop from the installer partition's \EFI\BOOT at $Source.
+# Fills \EFI\roomie from the installer partition's \EFI\BOOT at $Source.
 function Copy-EspLoader($Distro, [string]$Source, [string]$Folder) {
     New-Item -ItemType Directory -Path $Folder -Force | Out-Null
     if ($Distro.EspShell) {
@@ -185,8 +185,8 @@ function Copy-EspLoader($Distro, [string]$Source, [string]$Folder) {
     Set-Content -LiteralPath (Join-Path $Folder 'grub.cfg') -Encoding ASCII -Value (Get-EspGrubConfig $Distro)
 }
 
-# GRUB starts the first partition it finds with /.disk/info, and hop can't choose the order, so
-# a USB installer left plugged in, or another tool's leftovers, could start instead of hop's.
+# GRUB starts the first partition it finds with /.disk/info, and roomie can't choose the order, so
+# a USB installer left plugged in, or another tool's leftovers, could start instead of roomie's.
 function Get-OtherInstallers {
     foreach ($volume in @(Get-Volume)) {
         if ($volume.DriveType -eq 'CD-ROM' -or $volume.FileSystemLabel -in $InstallerLabels -or -not $volume.Path) { continue }
@@ -200,15 +200,15 @@ function Get-OtherInstallers {
 
 # Puts the installer in the startup menu. Many firmwares (MSI's included) only start
 # files from the EFI system partition, and some delete entries that point anywhere
-# else, so the installer's signed boot loader is copied to \EFI\hop there. The config
+# else, so the installer's signed boot loader is copied to \EFI\roomie there. The config
 # built into Ubuntu's signed GRUB finds the installer partition by its /.disk/info file,
 # on any disk the firmware has started; grub.cfg here is only its last resort, though
 # Fedora's GRUB does read it first. So the loader stays on Windows' EFI partition, the one
-# this firmware is known to start, wherever Linux goes. Safe to run again: old hop entries
+# this firmware is known to start, wherever Linux goes. Safe to run again: old roomie entries
 # are replaced.
 function Register-Installer([string]$Name, $Distro) {
     Set-Status 'Adding the installer to the startup menu...'
-    $installer = Get-HopPartitions | Where-Object { $_.Label -in $InstallerLabels } | Select-Object -First 1
+    $installer = Get-RoomiePartitions | Where-Object { $_.Label -in $InstallerLabels } | Select-Object -First 1
     $letter = if (-not $installer) { $null } elseif ($installer.Letter) { $installer.Letter } else { Get-DriveLetter $installer.Partition }
     if (-not $letter -or -not (Test-Path -LiteralPath "$($letter):\EFI\BOOT\BOOTX64.EFI")) {
         throw 'The installer partition is missing or incomplete. Undo the changes and install again.'
@@ -227,33 +227,33 @@ function Register-Installer([string]$Name, $Distro) {
     }
     Write-Log "Copied the installer's boot loader to \$EspFolder on the EFI system partition."
 
-    foreach ($number in @(Get-FirmwareEntries)) { [Hop.Firmware]::DeleteBootEntry($number) }
+    foreach ($number in @(Get-FirmwareEntries)) { [Roomie.Firmware]::DeleteBootEntry($number) }
     $esp = Get-WindowsEsp
     $sector = (Get-Disk -Number $esp.DiskNumber).LogicalSectorSize
-    $number = [Hop.Firmware]::CreateBootEntry("$Name installer $EntryMarker", $esp.PartitionNumber,
+    $number = [Roomie.Firmware]::CreateBootEntry("$Name installer $EntryMarker", $esp.PartitionNumber,
         [int64]($esp.Offset / $sector), [int64]($esp.Size / $sector), $esp.Guid, "\$EspFolder\BOOTX64.EFI")
     Write-Log ('Added startup entry Boot{0:X4}.' -f $number)
     $number
 }
 
-function Clear-BootOnce { [Hop.Firmware]::ClearBootNext() }
+function Clear-BootOnce { [Roomie.Firmware]::ClearBootNext() }
 
-function Test-FirmwareAccess { [Hop.Firmware]::CheckAccess() }
+function Test-FirmwareAccess { [Roomie.Firmware]::CheckAccess() }
 
 # The startup entry is added after the disk has changed, so find out now if it can't be.
 function Assert-FirmwareAccess {
     try { Test-FirmwareAccess } catch {
-        throw "hop can't change this PC's startup menu, so it couldn't start a Linux installer. Nothing has been changed. $($_.Exception.GetBaseException().Message)"
+        throw "roomie can't change this PC's startup menu, so it couldn't start a Linux installer. Nothing has been changed. $($_.Exception.GetBaseException().Message)"
     }
 }
 
 # Find out before the disk changes, not at the restart. Anything that gets in the way of trying isn't a refusal.
 function Test-BootNextSticks {
-    try { [Hop.Firmware]::BootNextSticks() } catch { Write-Log "Could not test the startup menu: $($_.Exception.Message)"; $true }
+    try { [Roomie.Firmware]::BootNextSticks() } catch { Write-Log "Could not test the startup menu: $($_.Exception.Message)"; $true }
 }
 
 function Set-BootOnce([int]$Number) {
     # Only the next restart goes to the installer; after that Windows is the default again.
-    [Hop.Firmware]::SetBootNext($Number)
+    [Roomie.Firmware]::SetBootNext($Number)
     Write-Log ('The next restart starts Boot{0:X4}.' -f $Number)
 }

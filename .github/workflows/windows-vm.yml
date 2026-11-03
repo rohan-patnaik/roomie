@@ -1,6 +1,6 @@
 name: Windows VM
 
-# Runs the real hop.exe on a real Windows, in QEMU with OVMF on a Linux runner. Run it before a
+# Runs the real roomie.exe on a real Windows, in QEMU with OVMF on a Linux runner. Run it before a
 # release. A green result proves nothing by itself: look at the screens. See docs/TESTING.md.
 on:
   workflow_dispatch:
@@ -22,12 +22,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - id: key
-        run: echo "key=hopvm-win11-24h2-${{ hashFiles('tools/vm/autounattend.xml', 'tools/vm/firstlogon.ps1', 'tools/vm/boot.ps1') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=roomievm-win11-24h2-${{ hashFiles('tools/vm/autounattend.xml', 'tools/vm/firstlogon.ps1', 'tools/vm/boot.ps1') }}" >> "$GITHUB_OUTPUT"
 
       - id: cached
         uses: actions/cache/restore@v4
         with:
-          path: /mnt/hopvm/image
+          path: /mnt/roomievm/image
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
 
@@ -37,24 +37,24 @@ jobs:
 
       - name: Download the Windows 11 Enterprise evaluation
         if: steps.cached.outputs.cache-hit != 'true'
-        run: curl -fL --retry 3 -o /mnt/hopvm/windows.iso 'https://go.microsoft.com/fwlink/?linkid=2289031&clcid=0x409&culture=en-us&country=us'
+        run: curl -fL --retry 3 -o /mnt/roomievm/windows.iso 'https://go.microsoft.com/fwlink/?linkid=2289031&clcid=0x409&culture=en-us&country=us'
 
       - name: Install Windows
         if: steps.cached.outputs.cache-hit != 'true'
         timeout-minutes: 120
-        run: python3 tools/vm/hopvm.py build-image --iso /mnt/hopvm/windows.iso --limit 110
+        run: python3 tools/vm/roomievm.py build-image --iso /mnt/roomievm/windows.iso --limit 110
 
       - uses: actions/cache/save@v4
         if: steps.cached.outputs.cache-hit != 'true'
         with:
-          path: /mnt/hopvm/image
+          path: /mnt/roomievm/image
           key: ${{ steps.key.outputs.key }}
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.cached.outputs.cache-hit != 'true'
         with:
           name: image-screens
-          path: /mnt/hopvm/out
+          path: /mnt/roomievm/out
           retention-days: 7
 
   run:
@@ -68,15 +68,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Build hop
-        run: dotnet build Hop.csproj -c Release
+      - name: Build roomie
+        run: dotnet build Roomie.csproj -c Release
 
       - name: Get ready to run a VM
         run: tools/vm/prepare-runner.sh
 
       - uses: actions/cache/restore@v4
         with:
-          path: /mnt/hopvm/image
+          path: /mnt/roomievm/image
           key: ${{ needs.image.outputs.key }}
           fail-on-cache-miss: true
 
@@ -85,12 +85,12 @@ jobs:
         env:
           SCENARIO: ${{ inputs.scenario }}
         run: |
-          cp bin/Release/hop.exe /mnt/hopvm/files/hop.exe
-          python3 tools/vm/hopvm.py run $SCENARIO
+          cp bin/Release/roomie.exe /mnt/roomievm/files/roomie.exe
+          python3 tools/vm/roomievm.py run $SCENARIO
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: screens
-          path: /mnt/hopvm/out
+          path: /mnt/roomievm/out
           retention-days: 14

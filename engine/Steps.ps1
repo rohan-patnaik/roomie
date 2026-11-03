@@ -1,16 +1,16 @@
 # The one-time start is still set, so the firmware never acted on it.
 function Test-BootNextIgnored($State) {
     if ($null -eq $State.BootNumber) { return $false }
-    $next = try { [Hop.Firmware]::BootNext() } catch { $null }
+    $next = try { [Roomie.Firmware]::BootNext() } catch { $null }
     $null -ne $next -and $next -eq [int]$State.BootNumber
 }
 
-# The firmware took hop's entry out of its list after the restart, which is what Boot Order
+# The firmware took roomie's entry out of its list after the restart, which is what Boot Order
 # Lock does on some Lenovo PCs. Telling those two apart from Secure Boot avoids a needless change.
 function Test-EntryDropped($State) {
     if ($null -eq $State.BootNumber) { return $false }
     $number = [int]$State.BootNumber
-    try { $number -notin @(Get-FirmwareEntries) -or $number -notin @([Hop.Firmware]::BootOrderNumbers()) } catch { $false }
+    try { $number -notin @(Get-FirmwareEntries) -or $number -notin @([Roomie.Firmware]::BootOrderNumbers()) } catch { $false }
 }
 
 # When the PC came back to Windows instead of starting the installer.
@@ -23,7 +23,7 @@ function Get-ReturnedHelp {
     $canPutFirst = $false
     if (Test-EntryDropped $state) {
         $steps = @(
-            "This PC's firmware removed hop's startup entry, so it never tried the installer."
+            "This PC's firmware removed roomie's startup entry, so it never tried the installer."
             'If its BIOS has a **Boot Order Lock** setting, turn it off. **Open BIOS** takes you there.'
             'Click **Try again**, which adds the entry back.'
         )
@@ -31,13 +31,13 @@ function Get-ReturnedHelp {
     } elseif (Test-BootNextIgnored $state) {
         $canPutFirst = -not $tried
         $steps = if ($canPutFirst) { @(
-            "This PC ignored hop's request to start the installer. Click **Try another way**, which restarts with the installer first in the startup order."
-            "To go back to Windows before Linux is installed, keep tapping **$key** as the PC powers on and choose **Windows Boot Manager**. Opening hop there puts Windows first again, and it says so if the PC refuses."
+            "This PC ignored roomie's request to start the installer. Click **Try another way**, which restarts with the installer first in the startup order."
+            "To go back to Windows before Linux is installed, keep tapping **$key** as the PC powers on and choose **Windows Boot Manager**. Opening roomie there puts Windows first again, and it says so if the PC refuses."
         ) } else { @(
-            "This PC ignored hop's request to start the installer. Restart and keep tapping **$key** as the PC powers on, which opens its boot menu."
+            "This PC ignored roomie's request to start the installer. Restart and keep tapping **$key** as the PC powers on, which opens its boot menu."
             "Choose **$entry**."
         ) }
-        $notes = @(if (-not $canPutFirst) { "If it isn't listed, this PC's firmware removed it. Click **Try again** and hop adds it back." })
+        $notes = @(if (-not $canPutFirst) { "If it isn't listed, this PC's firmware removed it. Click **Try again** and roomie adds it back." })
     } elseif (Test-SecureBoot) {
         $steps = @(
             "Restart and keep tapping **$key** as the PC powers on, then choose **$entry**."
@@ -51,10 +51,10 @@ function Get-ReturnedHelp {
             "Restart and keep tapping **$key** as the PC powers on, which opens its boot menu."
             "Choose **$entry**."
         )
-        if ($canPutFirst) { $steps += 'Or click **Try another way**, which puts the installer first in the startup order until you open hop again in Windows.' }
-        $notes = @("If it isn't listed, this PC's firmware removed it. Click **Try again** and hop adds it back.")
+        if ($canPutFirst) { $steps += 'Or click **Try another way**, which puts the installer first in the startup order until you open roomie again in Windows.' }
+        $notes = @("If it isn't listed, this PC's firmware removed it. Click **Try again** and roomie adds it back.")
     }
-    if ($stillFirst) { $notes = @("**This PC wouldn't let hop put Windows first again**, so restarts still start the installer. To reach Windows, keep tapping **$key** as the PC powers on, then use **Undo changes** or install Linux.") + @($notes) }
+    if ($stillFirst) { $notes = @("**This PC wouldn't let roomie put Windows first again**, so restarts still start the installer. To reach Windows, keep tapping **$key** as the PC powers on, then use **Undo changes** or install Linux.") + @($notes) }
     [pscustomobject]@{ Steps = $steps; Notes = $notes; CanPutFirst = $canPutFirst }
 }
 
@@ -66,7 +66,7 @@ function Assert-SystemFitsDrive($Distro, [string]$Target) {
     if ($Distro.Refused) { throw $Distro.Refused }
     if (-not $Distro.Steps -or $Distro.SecondDisk -or -not $Target) { return }
     if ((Resolve-Target $Target).Partition.DiskNumber -eq (Get-WindowsPartition).DiskNumber) { return }
-    throw "hop hasn't got $($Distro.Name) to finish on a second disk yet. Choose a drive on the disk Windows is on, or another system."
+    throw "roomie hasn't got $($Distro.Name) to finish on a second disk yet. Choose a drive on the disk Windows is on, or another system."
 }
 
 # What the Linux installer adds to Windows' EFI partition. On a second disk, some make their own instead.
@@ -85,20 +85,20 @@ function Test-BitLockerHead([byte[]]$Head) {
     $Head.Length -ge 11 -and [Text.Encoding]::ASCII.GetString($Head, 3, 8) -ceq '-FVE-FS-'
 }
 
-function Read-PartitionHead($Partition) { [Hop.DiskProbe]::ReadHead($Partition.DiskNumber, [int64]$Partition.Offset) }
+function Read-PartitionHead($Partition) { [Roomie.DiskProbe]::ReadHead($Partition.DiskNumber, [int64]$Partition.Offset) }
 
 # Omarchy's installer reads every partition on its disk for that mark, and stops if it finds one. Pausing BitLocker, which
-# hop does for everything else, doesn't remove it. So this looks the same way, while nothing has changed. Turning it off is
-# the owner's decision, and hop doesn't make it. Not being able to look counts as a no: the installer would look too.
+# roomie does for everything else, doesn't remove it. So this looks the same way, while nothing has changed. Turning it off is
+# the owner's decision, and roomie doesn't make it. Not being able to look counts as a no: the installer would look too.
 function Assert-NoBitLocker($Distro, [string]$Target) {
     if (-not $Distro.NoBitLocker) { return }
     $disk = if ($Target) { (Resolve-Target $Target).Partition.DiskNumber } else { (Get-WindowsPartition).DiskNumber }
     foreach ($partition in @(Get-Partition -DiskNumber $disk)) {
-        $head = try { Read-PartitionHead $partition } catch { throw "hop couldn't check this disk for BitLocker, which $($Distro.Name)'s installer refuses: $($_.Exception.Message)" }
+        $head = try { Read-PartitionHead $partition } catch { throw "roomie couldn't check this disk for BitLocker, which $($Distro.Name)'s installer refuses: $($_.Exception.Message)" }
         if (Test-BitLockerHead $head) {
             $letter = Get-LetterOf $partition
             $name = if ($letter) { "Drive $letter`:" } else { 'A drive on this disk' }
-            throw "$name is encrypted with BitLocker, and $($Distro.Name)'s installer won't use a disk with BitLocker on it. Pausing it isn't enough. To install $($Distro.Name), turn off BitLocker or Device encryption in Windows Settings, wait until the drive has finished decrypting, then open hop again. hop won't do this for you."
+            throw "$name is encrypted with BitLocker, and $($Distro.Name)'s installer won't use a disk with BitLocker on it. Pausing it isn't enough. To install $($Distro.Name), turn off BitLocker or Device encryption in Windows Settings, wait until the drive has finished decrypting, then open roomie again. roomie won't do this for you."
         }
     }
 }
@@ -137,7 +137,7 @@ function Get-Steps($Distro, [int]$LinuxGB, $Place) {
         if ($otherDisk) {
             $steps += Get-OtherDiskSteps $Distro $LinuxGB "$($Place.DiskName) ($($Place.DiskGB) GB)"
         } elseif ($Distro.Alongside -and (-not $Place -or $Place.AlongsideOk -eq $true)) {
-            $steps += "Choose **$($Distro.Alongside)**. It uses the $LinuxGB GB hop set aside."
+            $steps += "Choose **$($Distro.Alongside)**. It uses the $LinuxGB GB roomie set aside."
             $steps += "If that option is missing, $manual"
         } else {
             $steps += "When asked how to install, $manual"
@@ -146,7 +146,7 @@ function Get-Steps($Distro, [int]$LinuxGB, $Place) {
         $steps += "Don't choose **Erase disk**. The installer is running from this drive."
     }
     $steps = @($steps | ForEach-Object { $_ -replace '\{ESP\}', (Get-EspWords $Place) })
-    $notes = @('If the PC starts Windows again or shows a security error, turn off Secure Boot in the BIOS, then open hop and restart again.')
+    $notes = @('If the PC starts Windows again or shows a security error, turn off Secure Boot in the BIOS, then open roomie and restart again.')
     if ($own.Notes) { $notes += @($own.Notes | ForEach-Object { $_ -replace '\{DISK\}', "$($Place.DiskName) ($($Place.DiskGB) GB)" }) }
     if ($otherDisk) { $notes += 'If it stops at a **grub>** prompt, turn off **Fast Boot** in the BIOS, because it can hide a second drive. Hold the power button to get back to Windows.' }
     [pscustomobject]@{ Steps = $steps; Notes = $notes }

@@ -8,5 +8,5 @@ run: say what PC or VM, and which of the checks in docs/TESTING.md you did. -->
 ## Checklist
 
 - [ ] CI passes
-- [ ] Anything hop writes to a PC can still be found and undone, including after a failure half way
+- [ ] Anything roomie writes to a PC can still be found and undone, including after a failure half way
 - [ ] Errors tell the person what to do next

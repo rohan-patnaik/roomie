@@ -4,13 +4,13 @@ using System.IO;
 using System.Security.AccessControl;
 using System.Security.Principal;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>
-    /// %ProgramData%\hop, which code running as administrator and SYSTEM reads and acts on. By default anyone
+    /// %ProgramData%\roomie, which code running as administrator and SYSTEM reads and acts on. By default anyone
     /// can create files under %ProgramData%, so before anything uses it this makes sure only administrators
     /// can write there, and moves aside anything an ordinary user could have put there first.
-    /// Called from Program.cs as hop starts, and from the engine scripts as [Hop.StateFolder].
+    /// Called from Program.cs as roomie starts, and from the engine scripts as [Roomie.StateFolder].
     /// </summary>
     public static class StateFolder
     {
@@ -21,12 +21,12 @@ namespace Hop
 
         public static string ProgramData => Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
 
-        /// <summary>hop's folder, and the one builds called LinuxHop used, whose state file is still read if it's there.</summary>
+        /// <summary>roomie's folder, and the one builds called LinuxRoomie used, whose state file is still read if it's there.</summary>
         public static void ProtectAll()
         {
-            string folder = Path.Combine(ProgramData, "hop");
+            string folder = Path.Combine(ProgramData, "roomie");
             var moved = new List<string>(Protect(folder, true));
-            moved.AddRange(Protect(Path.Combine(ProgramData, "LinuxHop"), false));
+            moved.AddRange(Protect(Path.Combine(ProgramData, "LinuxRoomie"), false));
             Ready = true;
             foreach (string line in moved) Log(folder, line);
         }
@@ -52,7 +52,7 @@ namespace Hop
                     moved.Add(MoveAside(folder, folder));
                     continue;
                 }
-                // Once it's protected nobody else can have put anything there, whoever owns what hop wrote.
+                // Once it's protected nobody else can have put anything there, whoever owns what roomie wrote.
                 if (Directory.GetAccessControl(folder, AccessControlSections.Access).AreAccessRulesProtected) return moved.ToArray();
                 // Before as well as after: setting the rights walks what's inside, which shouldn't go through a link.
                 Sweep(folder, folder, moved);
@@ -65,9 +65,9 @@ namespace Hop
 
         /// <summary>
         /// Not a link, and owned by administrators or SYSTEM. An ordinary user can't give anything away to them,
-        /// so this says who made it. The account hop runs as doesn't count: its programs that aren't elevated
+        /// so this says who made it. The account roomie runs as doesn't count: its programs that aren't elevated
         /// own what they make in its name. With UAC off, a folder from an earlier build is owned by that account
-        /// and gets moved aside once, which costs the state file, and Clean up still finds hop's partitions by label.
+        /// and gets moved aside once, which costs the state file, and Clean up still finds roomie's partitions by label.
         /// </summary>
         public static bool IsTrusted(string path)
         {
@@ -105,7 +105,7 @@ namespace Hop
         {
             string aside = $"{root.TrimEnd('\\')}-moved-{Guid.NewGuid():N}";
             Directory.Move(path, aside);
-            return $"Moved {path} to {aside}, because hop can't trust who made it.";
+            return $"Moved {path} to {aside}, because roomie can't trust who made it.";
         }
 
         static void Log(string folder, string line)
@@ -114,7 +114,7 @@ namespace Hop
             {
                 string logs = Path.Combine(folder, "logs");
                 Directory.CreateDirectory(logs);
-                File.AppendAllText(Path.Combine(logs, $"hop-{DateTime.Now:yyyy-MM-dd}.log"), $"{DateTime.Now:HH:mm:ss}  {line}{Environment.NewLine}");
+                File.AppendAllText(Path.Combine(logs, $"roomie-{DateTime.Now:yyyy-MM-dd}.log"), $"{DateTime.Now:HH:mm:ss}  {line}{Environment.NewLine}");
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { }
         }

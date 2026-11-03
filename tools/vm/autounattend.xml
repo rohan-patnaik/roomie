@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Installs the Windows 11 Enterprise evaluation with no questions, laid out as Windows lays out a PC:
      EFI, MSR, C:, then the recovery partition at the end of the disk. Signs in by itself as an ordinary
-     administrator with UAC on, so hop gets the same elevation prompts as anyone else. -->
+     administrator with UAC on, so roomie gets the same elevation prompts as anyone else. -->
 <unattend xmlns="urn:schemas-microsoft-com:unattend" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
   <settings pass="windowsPE">
     <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
@@ -43,14 +43,14 @@
       </ImageInstall>
       <UserData>
         <AcceptEula>true</AcceptEula>
-        <FullName>hop</FullName>
-        <Organization>hop</Organization>
+        <FullName>roomie</FullName>
+        <Organization>roomie</Organization>
       </UserData>
     </component>
   </settings>
   <settings pass="specialize">
     <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
-      <ComputerName>HOPVM</ComputerName>
+      <ComputerName>ROOMIEVM</ComputerName>
       <TimeZone>UTC</TimeZone>
     </component>
     <component name="Microsoft-Windows-Deployment" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS">
@@ -79,16 +79,16 @@
       <UserAccounts>
         <LocalAccounts>
           <LocalAccount wcm:action="add">
-            <Name>hop</Name>
+            <Name>roomie</Name>
             <Group>Administrators</Group>
-            <Password><Value>hop-probe-1</Value><PlainText>true</PlainText></Password>
+            <Password><Value>roomie-probe-1</Value><PlainText>true</PlainText></Password>
           </LocalAccount>
         </LocalAccounts>
       </UserAccounts>
       <AutoLogon>
         <Enabled>true</Enabled>
-        <Username>hop</Username>
-        <Password><Value>hop-probe-1</Value><PlainText>true</PlainText></Password>
+        <Username>roomie</Username>
+        <Password><Value>roomie-probe-1</Value><PlainText>true</PlainText></Password>
         <LogonCount>1</LogonCount>
       </AutoLogon>
       <FirstLogonCommands>

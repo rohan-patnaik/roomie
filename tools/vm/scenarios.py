@@ -1,17 +1,17 @@
-"""What gets run on the VM, by name: hopvm.py run screens stuck ...
+"""What gets run on the VM, by name: roomievm.py run screens stuck ...
 
 Each scenario saves a screen at every step. What it prints goes to the job's log. Neither the job nor
-a scenario finishing says hop worked: look at the screens and read the log."""
+a scenario finishing says roomie worked: look at the screens and read the log."""
 import json
 import os
 import time
 
-import hopvm
-from hopvm import log
+import roomievm
+from roomievm import log
 
-HOP = r'C:\Users\hop\Downloads\hop.exe'
+ROOMIE = r'C:\Users\roomie\Downloads\roomie.exe'
 
-# Where hop's window puts things, at 96 DPI, from src/MainForm.cs and src/Sentence.cs.
+# Where roomie's window puts things, at 96 DPI, from src/MainForm.cs and src/Sentence.cs.
 LINE_ONE_Y, LINE_TWO_Y = 96 + 23, 96 + 46 + 23
 # Rows in the drive picker, which opens 8 under the sentence's second line, with 6 of padding.
 DRIVE_ROW_Y, DRIVE_ROW_H = 96 + 46 + 49 + 8 + 6 + 21, 42
@@ -25,7 +25,7 @@ using System; using System.Runtime.InteropServices;
 public static class W { [StructLayout(LayoutKind.Sequential)] public struct R { public int L,T,Rr,B; }
 [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R r); }
 "@
-$process = Get-Process hop -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+$process = Get-Process roomie -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $process) { '{"found":false}'; return }
 $root = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
 $r = New-Object W+R
@@ -48,31 +48,31 @@ $s = Get-PartitionSupportedSize -DriveLetter C
 "can shrink to {0:N1} GB, so {1:N1} GB can be released" -f ($s.SizeMin/1GB), (($c.Size-$s.SizeMin)/1GB)
 "hibernation: HibernateEnabled=" + (Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Power).HibernateEnabled
 "HibernateEnabledDefault=" + (Get-ItemProperty HKLM:\SYSTEM\CurrentControlSet\Control\Power).HibernateEnabledDefault
-"tasks: " + ((Get-ScheduledTask 'hop *' -ErrorAction SilentlyContinue | Where-Object TaskName -notlike 'hop probe*' | ForEach-Object { "$($_.TaskName) -> $($_.Actions.Execute) $($_.Actions.Arguments)" }) -join ' ; ')
-"copies: " + ((Get-ChildItem C:\ProgramData -Directory -Filter 'hop-restart-*' -Force -ErrorAction SilentlyContinue).FullName -join ' ; ')
+"tasks: " + ((Get-ScheduledTask 'roomie *' -ErrorAction SilentlyContinue | Where-Object TaskName -notlike 'roomie probe*' | ForEach-Object { "$($_.TaskName) -> $($_.Actions.Execute) $($_.Actions.Arguments)" }) -join ' ; ')
+"copies: " + ((Get-ChildItem C:\ProgramData -Directory -Filter 'roomie-restart-*' -Force -ErrorAction SilentlyContinue).FullName -join ' ; ')
 cmd /c dir /a C:\*.sys | Select-String '\.sys'
 "PagingFiles: " + ((Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management').PagingFiles -join ' | ')
 "journal: " + ((fsutil usn queryjournal C: 2>&1 | Select-String 'Usn Journal ID|Maximum Size|Allocation Delta|Error') -join ' ; ')
-"RunOnce: " + ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce -ErrorAction SilentlyContinue).hop)
-"make-room.json: " + $(if (Test-Path C:\ProgramData\hop\make-room.json) { Get-Content C:\ProgramData\hop\make-room.json -Raw } else { 'none' })
-"state.json: " + $(if (Test-Path C:\ProgramData\hop\state.json) { 'there' } else { 'none' })
+"RunOnce: " + ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce -ErrorAction SilentlyContinue).roomie)
+"make-room.json: " + $(if (Test-Path C:\ProgramData\roomie\make-room.json) { Get-Content C:\ProgramData\roomie\make-room.json -Raw } else { 'none' })
+"state.json: " + $(if (Test-Path C:\ProgramData\roomie\state.json) { 'there' } else { 'none' })
 Get-Partition -DiskNumber $c.DiskNumber | Sort-Object Offset | ForEach-Object { "  part {0} {1,-12} offset {2:N2} GB size {3:N2} GB letter [{4}]" -f $_.PartitionNumber, $_.Type, ($_.Offset/1GB), ($_.Size/1GB), $_.DriveLetter }
-"hop running: " + ((Get-Process hop -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) '$($_.MainWindowTitle)'" }) -join ', ')
+"roomie running: " + ((Get-Process roomie -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) '$($_.MainWindowTitle)'" }) -join ', ')
 Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='Microsoft-Windows-Defrag'; Id=259 } -MaxEvents 1 -ErrorAction SilentlyContinue | ForEach-Object { "last shrink blocker event, $($_.TimeCreated.ToString('s')): " + ($_.Message -replace '\s+',' ') }
 '''
 
-# Where hop is running from, and who could change that file.
+# Where roomie is running from, and who could change that file.
 FROM_WHERE = r'''
-$p = Get-Process hop | Select-Object -First 1
-"hop running from: " + $p.Path
+$p = Get-Process roomie | Select-Object -First 1
+"roomie running from: " + $p.Path
 icacls (Split-Path $p.Path -Parent)
 icacls $p.Path
-Get-ScheduledTask 'hop *' | Where-Object TaskName -notlike 'hop probe*' | ForEach-Object { "$($_.TaskName) [$($_.State)] -> $($_.Actions.Execute) $($_.Actions.Arguments) as $($_.Principal.UserId) $($_.Principal.RunLevel)" }
+Get-ScheduledTask 'roomie *' | Where-Object TaskName -notlike 'roomie probe*' | ForEach-Object { "$($_.TaskName) [$($_.State)] -> $($_.Actions.Execute) $($_.Actions.Arguments) as $($_.Principal.UserId) $($_.Principal.RunLevel)" }
 '''
 
 LOGS_SCRIPT = r'''
-Get-ChildItem C:\ProgramData\hop -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
-Get-ChildItem C:\ProgramData\hop\logs -File -ErrorAction SilentlyContinue | ForEach-Object { "=== $($_.Name)"; Get-Content $_.FullName -Tail 150 }
+Get-ChildItem C:\ProgramData\roomie -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+Get-ChildItem C:\ProgramData\roomie\logs -File -ErrorAction SilentlyContinue | ForEach-Object { "=== $($_.Name)"; Get-Content $_.FullName -Tail 150 }
 '''
 
 
@@ -85,7 +85,7 @@ class Session:
     def facts(self, why=''):
         print(f'===== {why}\n' + self.vm.ps(FACTS_SCRIPT, timeout=400), flush=True)
 
-    def hop_log(self):
+    def roomie_log(self):
         print(self.vm.ps(LOGS_SCRIPT, timeout=60), flush=True)
 
     def ui(self):
@@ -116,19 +116,19 @@ class Session:
         c = self.wait_button(name, limit)
         self.vm.click(c['x'] + c['w'] // 2, c['y'] + c['h'] // 2)
 
-    def click_hop(self, x, y):
-        """A place in hop's window, in the numbers src/MainForm.cs uses."""
+    def click_roomie(self, x, y):
+        """A place in roomie's window, in the numbers src/MainForm.cs uses."""
         ui = self.ui()
         self.vm.click(ui['left'] + x, ui['top'] + y)
 
-    def get_hop(self):
-        print(self.vm.ps(f'New-Item -ItemType Directory -Force C:\\Users\\hop\\Downloads | Out-Null; (New-Object Net.WebClient).DownloadFile("http://10.0.2.2:{hopvm.PORT}/file/hop.exe", "{HOP}"); Get-Item {HOP} | Select-Object Length, LastWriteTime | Format-List'), flush=True)
+    def get_roomie(self):
+        print(self.vm.ps(f'New-Item -ItemType Directory -Force C:\\Users\\roomie\\Downloads | Out-Null; (New-Object Net.WebClient).DownloadFile("http://10.0.2.2:{roomievm.PORT}/file/roomie.exe", "{ROOMIE}"); Get-Item {ROOMIE} | Select-Object Length, LastWriteTime | Format-List'), flush=True)
 
     def open_as_a_person(self, name='elevation-prompt'):
         """Through the shell, not elevated, so Windows asks, and the answer goes in on the keyboard."""
         self.vm.key('esc')    # Windows opens the Start menu on the first sign-in
         time.sleep(1)
-        self.vm.ps(f'Start-Process explorer.exe "{HOP}"', timeout=30)
+        self.vm.ps(f'Start-Process explorer.exe "{ROOMIE}"', timeout=30)
         time.sleep(8)
         self.vm.shot(name)
         self.vm.key('alt', 'y')
@@ -140,17 +140,17 @@ class Session:
             if self.ui().get('found'):
                 return True
             time.sleep(3)
-        self.vm.shot('no-hop-window')
-        raise TimeoutError('no hop window')
+        self.vm.shot('no-roomie-window')
+        raise TimeoutError('no roomie window')
 
     def settle(self, limit=300):
-        """Until hop has stopped saying Checking, and shows a button."""
+        """Until roomie has stopped saying Checking, and shows a button."""
         end = time.time() + limit
         while time.time() < end:
             if any(n in ('Install', 'Make room', 'Close', 'Clean up', 'Restart now', 'Try again', 'Remove the installer') or n.startswith('Use ') for n in self.names()):
                 return
             time.sleep(3)
-        raise TimeoutError('hop is still working out what to show')
+        raise TimeoutError('roomie is still working out what to show')
 
     def desktop(self):
         self.vm.wait_agent('user', limit=900)
@@ -170,13 +170,13 @@ class Bench:
             self.vm.stop()
             self.vm.server.shutdown()
             self.vm.server.server_close()
-        vm = hopvm.Vm(secure_boot=self.secure_boot)
+        vm = roomievm.Vm(secure_boot=self.secure_boot)
         if second_disk:
-            path = os.path.join(hopvm.RUN, 'second.qcow2')
-            os.makedirs(hopvm.RUN, exist_ok=True)
-            hopvm.run('qemu-img', 'create', '-f', 'qcow2', path, '80G')
+            path = os.path.join(roomievm.RUN, 'second.qcow2')
+            os.makedirs(roomievm.RUN, exist_ok=True)
+            roomievm.run('qemu-img', 'create', '-f', 'qcow2', path, '80G')
             vm.extra_disks.append(path)
-        disk, vars_fd, tpm = hopvm.new_run_disks()
+        disk, vars_fd, tpm = roomievm.new_run_disks()
         vm.start(disk, vars_fd, tpm)
         self.vm = vm
         return vm, Session(vm)
@@ -268,7 +268,7 @@ def scenario_screens(bench):
     vm, s = bench.fresh(second_disk=True)
     s.desktop()
     make_second_disk(vm)
-    s.get_hop()
+    s.get_roomie()
     s.open_as_a_person()
     vm.shot('checking')
     s.settle()
@@ -276,7 +276,7 @@ def scenario_screens(bench):
     vm.shot('choose')
 
     # The system picker, at the sentence's first line.
-    s.click_hop(236, LINE_ONE_Y)
+    s.click_roomie(236, LINE_ONE_Y)
     time.sleep(1.5)
     vm.shot('system-picker')
     for _ in range(12):
@@ -288,16 +288,16 @@ def scenario_screens(bench):
     time.sleep(1)
 
     # The drive picker, with the second disk.
-    s.click_hop(150, LINE_TWO_Y)
+    s.click_roomie(150, LINE_TWO_Y)
     time.sleep(1.5)
     vm.shot('drive-picker')
-    s.click_hop(250, DRIVE_ROW_Y + DRIVE_ROW_H)
+    s.click_roomie(250, DRIVE_ROW_Y + DRIVE_ROW_H)
     time.sleep(8)
     vm.shot('choose-second-drive')
-    s.click_hop(150, LINE_TWO_Y)
+    s.click_roomie(150, LINE_TWO_Y)
     time.sleep(1.5)
     vm.shot('drive-picker-on-second')
-    s.click_hop(250, DRIVE_ROW_Y)
+    s.click_roomie(250, DRIVE_ROW_Y)
     time.sleep(8)
     vm.shot('back-on-c')
 
@@ -313,16 +313,16 @@ def scenario_screens(bench):
     time.sleep(2)
 
     # Replacing Windows is the row after the drives, for a system that offers it. Nothing starts until the word's typed.
-    s.click_hop(236, LINE_ONE_Y)
+    s.click_roomie(236, LINE_ONE_Y)
     time.sleep(1.5)
-    s.click_hop(236, SYSTEM_ROW_Y + DRIVE_ROW_H)
+    s.click_roomie(236, SYSTEM_ROW_Y + DRIVE_ROW_H)
     time.sleep(3)
     vm.shot('choose-ubuntu')
-    s.click_hop(150, LINE_TWO_Y)
+    s.click_roomie(150, LINE_TWO_Y)
     time.sleep(1.5)
     vm.shot('drive-picker-replace-row')
     drives = vm.ps(r'(Get-Partition | Where-Object DriveLetter).Count').strip()
-    s.click_hop(250, DRIVE_ROW_Y + DRIVE_ROW_H * int(drives))
+    s.click_roomie(250, DRIVE_ROW_Y + DRIVE_ROW_H * int(drives))
     time.sleep(15)
     vm.shot('replace-warning-1')
     for screen in range(2, 4):
@@ -343,13 +343,13 @@ def scenario_screens(bench):
     s.press('Cancel')
     time.sleep(2)
     vm.shot('after-cancel')
-    s.hop_log()
+    s.roomie_log()
 
 
 MOVE_BITMAP_TO_END = r'''
-[void][Reflection.Assembly]::LoadFrom('C:\Users\hop\Downloads\hop.exe')
+[void][Reflection.Assembly]::LoadFrom('C:\Users\roomie\Downloads\roomie.exe')
 $before = (Get-PartitionSupportedSize -DriveLetter C).SizeMin
-$moved = [Hop.NtfsMove]::MoveToEnd('C', '$Mft::$BITMAP', 0.96)
+$moved = [Roomie.NtfsMove]::MoveToEnd('C', '$Mft::$BITMAP', 0.96)
 $after = (Get-PartitionSupportedSize -DriveLetter C).SizeMin
 "moved $moved clusters; can shrink to {0:N1} GB, then {1:N1} GB" -f ($before/1GB), ($after/1GB)
 '''
@@ -361,7 +361,7 @@ CHECK_DISK = r'''
 
 
 def make_room(vm, s):
-    """From a stuck C:, through the restart, until hop has moved the files and shows what's next."""
+    """From a stuck C:, through the restart, until roomie has moved the files and shows what's next."""
     s.open_as_a_person('stuck-elevation-prompt')
     s.settle()
     vm.shot('stuck-choose')
@@ -377,18 +377,18 @@ def make_room(vm, s):
     vm.wait_agent('user', limit=600, not_boot=before)
     vm.shot('stuck-signed-in-again')
     s.facts('just after signing in')
-    # Hop should come back by itself, with nothing asked. Nothing here answers a prompt, so one would show.
+    # Roomie should come back by itself, with nothing asked. Nothing here answers a prompt, so one would show.
     for second in range(0, 180, 10):
         vm.shot(f'stuck-after-restart-{second:03}s')
         ui = s.ui()
-        print(f'{second}s: hop window: {ui.get("found")}', flush=True)
+        print(f'{second}s: roomie window: {ui.get("found")}', flush=True)
         if ui.get('found'):
             print(vm.ps(FROM_WHERE, timeout=60), flush=True)
             break
         time.sleep(10)
     else:
-        raise TimeoutError('hop did not come back by itself')
-    vm.shot('stuck-hop-back')
+        raise TimeoutError('roomie did not come back by itself')
+    vm.shot('stuck-roomie-back')
     for minute in range(40):
         names = s.names()
         print(f'{minute}: {names}', flush=True)
@@ -401,14 +401,14 @@ def make_room(vm, s):
     time.sleep(2)
     vm.shot('stuck-space-made')
     s.facts('after moving files')
-    s.hop_log()
+    s.roomie_log()
 
 
 def scenario_scales(bench):
     """The screens that hold most text, at 100% and 125%, with the setting a person would use."""
     vm, s = bench.fresh()
     s.desktop()
-    s.get_hop()
+    s.get_roomie()
     for percent, dpi in ((100, 96), (125, 120)):
         vm.ps(f"""
 Set-ItemProperty 'HKCU:\\Control Panel\\Desktop' -Name LogPixels -Value {dpi} -Type DWord
@@ -436,62 +436,62 @@ Set-ItemProperty 'HKCU:\\Control Panel\\Desktop' -Name Win8DpiScaling -Value 1 -
 
 
 def scenario_stuck(bench):
-    """Make room, for real, then closing hop. The one that had only ever been mocked."""
+    """Make room, for real, then closing roomie. The one that had only ever been mocked."""
     vm, s = bench.fresh()
     s.desktop()
     s.facts('as installed')
     make_space_stuck(vm)
     s.facts('after moving the paging file to the end')
-    s.get_hop()
+    s.get_roomie()
     make_room(vm, s)
-    # Closing hop is what puts everything back, when no install has.
+    # Closing roomie is what puts everything back, when no install has.
     ui = s.ui()
     vm.click(ui['right'] - 24, ui['top'] + 22)
     time.sleep(15)
     vm.shot('stuck-closed')
-    s.facts('after closing hop')
+    s.facts('after closing roomie')
     restart_and_wait(vm)
     vm.shot('stuck-restarted-again')
     s.facts('after one more restart: are hibernation, the paging file and the journal back?')
-    s.hop_log()
+    s.roomie_log()
 
 
 def scenario_stuckmft(bench):
-    """$Mft::$BITMAP near the end of a real C:, with plenty free. defrag doesn't move it, so hop has to."""
+    """$Mft::$BITMAP near the end of a real C:, with plenty free. defrag doesn't move it, so roomie has to."""
     vm, s = bench.fresh()
     s.desktop()
-    s.get_hop()
+    s.get_roomie()
     print(vm.ps(MOVE_BITMAP_TO_END, timeout=300), flush=True)
     s.facts('after moving the bitmap to the end')
     make_room(vm, s)
     print(vm.ps(CHECK_DISK, timeout=600), flush=True)
-    s.hop_log()
+    s.roomie_log()
 
 
 def scenario_protect(bench):
-    """hop's folder as an earlier build left it, with files an ordinary user planted, then hop opened. The agent
-    is elevated, so what it makes is the administrators', which hop rightly trusts. The planted files go to the
+    """roomie's folder as an earlier build left it, with files an ordinary user planted, then roomie opened. The agent
+    is elevated, so what it makes is the administrators', which roomie rightly trusts. The planted files go to the
     Users group, which is the owner an ordinary user's files can't be told apart from here."""
     vm, s = bench.fresh()
     s.desktop()
     vm.wait_agent('system', limit=300)
     print(vm.ps(r"""
-New-Item -ItemType Directory -Force C:\ProgramData\hop\logs | Out-Null
-Set-Content C:\ProgramData\hop\logs\earlier.log 'from an earlier build'
-Set-Content C:\ProgramData\hop\linux-disks.json '["{earlier}"]'
+New-Item -ItemType Directory -Force C:\ProgramData\roomie\logs | Out-Null
+Set-Content C:\ProgramData\roomie\logs\earlier.log 'from an earlier build'
+Set-Content C:\ProgramData\roomie\linux-disks.json '["{earlier}"]'
 """, who='system'), flush=True)
     print(vm.ps(r"""
 $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
 "PagingFiles before: " + ((Get-ItemProperty $key).PagingFiles -join ' | ')
-Set-Content C:\ProgramData\hop\make-room.json '{"Phase":"ready","Saved":"2030-01-01T00:00:00","Hibernation":false,"PagingOff":true,"Paging":["C:\\planted.sys 1 1"],"Drive":"C:"}'
-Set-Content C:\ProgramData\hop\state.json.tmp 'planted'
-New-Item -ItemType Directory C:\ProgramData\LinuxHop | Out-Null
-Set-Content C:\ProgramData\LinuxHop\state.json '{"Distro":"planted","Partitions":[]}'
-foreach ($planted in 'C:\ProgramData\hop\make-room.json', 'C:\ProgramData\hop\state.json.tmp', 'C:\ProgramData\LinuxHop') { icacls $planted /setowner '*S-1-5-32-545' /T | Out-Null }
-Get-ChildItem C:\ProgramData\hop -Force | ForEach-Object { "$($_.Name) owner $((Get-Acl $_.FullName).Owner)" }
-"LinuxHop owner " + (Get-Acl C:\ProgramData\LinuxHop).Owner
+Set-Content C:\ProgramData\roomie\make-room.json '{"Phase":"ready","Saved":"2030-01-01T00:00:00","Hibernation":false,"PagingOff":true,"Paging":["C:\\planted.sys 1 1"],"Drive":"C:"}'
+Set-Content C:\ProgramData\roomie\state.json.tmp 'planted'
+New-Item -ItemType Directory C:\ProgramData\LinuxRoomie | Out-Null
+Set-Content C:\ProgramData\LinuxRoomie\state.json '{"Distro":"planted","Partitions":[]}'
+foreach ($planted in 'C:\ProgramData\roomie\make-room.json', 'C:\ProgramData\roomie\state.json.tmp', 'C:\ProgramData\LinuxRoomie') { icacls $planted /setowner '*S-1-5-32-545' /T | Out-Null }
+Get-ChildItem C:\ProgramData\roomie -Force | ForEach-Object { "$($_.Name) owner $((Get-Acl $_.FullName).Owner)" }
+"LinuxRoomie owner " + (Get-Acl C:\ProgramData\LinuxRoomie).Owner
 """), flush=True)
-    s.get_hop()
+    s.get_roomie()
     s.open_as_a_person('protect-elevation-prompt')
     s.settle()
     vm.shot('protect-opened')
@@ -499,38 +499,38 @@ Get-ChildItem C:\ProgramData\hop -Force | ForEach-Object { "$($_.Name) owner $((
     print(vm.ps(r"""
 $key = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
 "PagingFiles after: " + ((Get-ItemProperty $key).PagingFiles -join ' | ')
-icacls C:\ProgramData\hop
-"owner " + (Get-Acl C:\ProgramData\hop).Owner
-Get-ChildItem C:\ProgramData -Force -Filter 'hop*' | ForEach-Object { $_.FullName }
-Get-ChildItem C:\ProgramData -Force -Filter 'LinuxHop*' | ForEach-Object { $_.FullName }
-Get-ChildItem C:\ProgramData\hop -Recurse -Force | ForEach-Object { "$($_.FullName) owner $((Get-Acl $_.FullName).Owner)" }
+icacls C:\ProgramData\roomie
+"owner " + (Get-Acl C:\ProgramData\roomie).Owner
+Get-ChildItem C:\ProgramData -Force -Filter 'roomie*' | ForEach-Object { $_.FullName }
+Get-ChildItem C:\ProgramData -Force -Filter 'LinuxRoomie*' | ForEach-Object { $_.FullName }
+Get-ChildItem C:\ProgramData\roomie -Recurse -Force | ForEach-Object { "$($_.FullName) owner $((Get-Acl $_.FullName).Owner)" }
 """), flush=True)
-    s.hop_log()
+    s.roomie_log()
 
 
 def scenario_abandon(bench):
-    """Make room, hop killed once it's back, and nobody opens it again. The settings still have to come back."""
+    """Make room, roomie killed once it's back, and nobody opens it again. The settings still have to come back."""
     vm, s = bench.fresh()
     s.desktop()
     make_space_stuck(vm)
     s.facts('stuck')
-    s.get_hop()
+    s.get_roomie()
     make_room(vm, s)
-    print(vm.ps('Stop-Process -Name hop -Force; Start-Sleep 2; Get-Process hop -ErrorAction SilentlyContinue | Measure-Object | Select-Object Count', timeout=30), flush=True)
-    s.facts('hop killed, with the settings still off')
+    print(vm.ps('Stop-Process -Name roomie -Force; Start-Sleep 2; Get-Process roomie -ErrorAction SilentlyContinue | Measure-Object | Select-Object Count', timeout=30), flush=True)
+    s.facts('roomie killed, with the settings still off')
     restart_and_wait(vm)
     vm.shot('abandon-restarted')
-    s.facts('restarted: hop opens again from the task if the first task is still there')
+    s.facts('restarted: roomie opens again from the task if the first task is still there')
     time.sleep(20)
-    vm.ps('Stop-Process -Name hop -Force -ErrorAction SilentlyContinue', timeout=30)
+    vm.ps('Stop-Process -Name roomie -Force -ErrorAction SilentlyContinue', timeout=30)
     # The task starts 20 minutes after Windows does.
     for minute in range(0, 26, 3):
         time.sleep(180)
         vm.shot(f'abandon-{minute:02}m')
         s.facts(f'{minute + 3} minutes on')
     restart_and_wait(vm)
-    s.facts('one more restart: all back, and nothing left of hop?')
-    s.hop_log()
+    s.facts('one more restart: all back, and nothing left of roomie?')
+    s.roomie_log()
 
 
 def scenario_abandonfast(bench):
@@ -538,34 +538,34 @@ def scenario_abandonfast(bench):
     vm, s = bench.fresh()
     s.desktop()
     make_space_stuck(vm)
-    s.get_hop()
+    s.get_roomie()
     make_room(vm, s)
-    vm.ps('Stop-Process -Name hop -Force', timeout=30)
+    vm.ps('Stop-Process -Name roomie -Force', timeout=30)
     restart_and_wait(vm)
-    s.facts('restarted, hop killed, settings still off')
+    s.facts('restarted, roomie killed, settings still off')
     print(vm.ps(r"""
-Get-ScheduledTask 'hop restore settings' | Format-List TaskName, State
-$t = Get-ScheduledTask 'hop restore settings'
+Get-ScheduledTask 'roomie restore settings' | Format-List TaskName, State
+$t = Get-ScheduledTask 'roomie restore settings'
 "delay $($t.Triggers[0].Delay), every $($t.Triggers[0].Repetition.Interval)"
-Start-ScheduledTask 'hop restore settings'
+Start-ScheduledTask 'roomie restore settings'
 Start-Sleep 45
-Get-ScheduledTaskInfo -TaskName 'hop restore settings' -ErrorAction SilentlyContinue | Format-List LastRunTime, LastTaskResult
+Get-ScheduledTaskInfo -TaskName 'roomie restore settings' -ErrorAction SilentlyContinue | Format-List LastRunTime, LastTaskResult
 """, timeout=120), flush=True)
     vm.shot('abandonfast-after-task')
     s.facts('after the task ran')
     time.sleep(15)
     restart_and_wait(vm)
-    s.facts('one more restart: all back, and nothing left of hop?')
-    s.hop_log()
+    s.facts('one more restart: all back, and nothing left of roomie?')
+    s.roomie_log()
 
 
 def install(vm, s, tag='install', row=1):
-    """Install, from hop's first screen until it says it's ready."""
-    s.click_hop(236, LINE_ONE_Y)
+    """Install, from roomie's first screen until it says it's ready."""
+    s.click_roomie(236, LINE_ONE_Y)
     time.sleep(1.5)
     vm.shot(f'{tag}-system-picker')
     if row < 8:
-        s.click_hop(236, SYSTEM_ROW_Y + row * DRIVE_ROW_H)
+        s.click_roomie(236, SYSTEM_ROW_Y + row * DRIVE_ROW_H)
     else:
         # The list scrolls after the eighth, so this one's reached the way a keyboard would.
         for _ in range(row):
@@ -594,7 +594,7 @@ def install(vm, s, tag='install', row=1):
     vm.shot(f'{tag}-ended')
     s.facts(f'{tag} ended')
     print(vm.ps('bcdedit /enum firmware; mountvol S: /s; Get-ChildItem S:\\EFI -Recurse -Depth 1 | Select-Object FullName; mountvol S: /d', timeout=60), flush=True)
-    s.hop_log()
+    s.roomie_log()
 
 
 LIVE_REPORT = 'wget -qO- 10.0.2.2:8765/file/live-report.sh | sudo sh\n'
@@ -617,7 +617,7 @@ def scenario_install(bench):
     vm, s = bench.fresh()
     s.desktop()
     s.facts('as installed')
-    s.get_hop()
+    s.get_roomie()
     s.open_as_a_person('install-elevation-prompt')
     s.settle()
     install(vm, s)
@@ -633,13 +633,13 @@ def scenario_install(bench):
     undo_after_linux(vm, s, before)
 
 
-HOP_FIRMWARE = rf"[void][Reflection.Assembly]::LoadFrom('{HOP}')" + "\n"
+ROOMIE_FIRMWARE = rf"[void][Reflection.Assembly]::LoadFrom('{ROOMIE}')" + "\n"
 
-STARTUP_ORDER = HOP_FIRMWARE + r'''
-$state = Get-Content C:\ProgramData\hop\state.json -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
-"BootCurrent {0:X4}, BootNext {1}, hop's entry {2:X4}, InstallerFirst {3}" -f [Hop.Firmware]::BootCurrent(), [Hop.Firmware]::BootNext(), [int]$state.BootNumber, $state.InstallerFirst
-"BootOrder: " + (([Hop.Firmware]::BootOrderNumbers() | ForEach-Object { '{0:X4}' -f $_ }) -join ' ')
-"BootNext sticks: " + [Hop.Firmware]::BootNextSticks() + ", and BootNext afterwards: " + [Hop.Firmware]::BootNext()
+STARTUP_ORDER = ROOMIE_FIRMWARE + r'''
+$state = Get-Content C:\ProgramData\roomie\state.json -Raw -ErrorAction SilentlyContinue | ConvertFrom-Json
+"BootCurrent {0:X4}, BootNext {1}, roomie's entry {2:X4}, InstallerFirst {3}" -f [Roomie.Firmware]::BootCurrent(), [Roomie.Firmware]::BootNext(), [int]$state.BootNumber, $state.InstallerFirst
+"BootOrder: " + (([Roomie.Firmware]::BootOrderNumbers() | ForEach-Object { '{0:X4}' -f $_ }) -join ' ')
+"BootNext sticks: " + [Roomie.Firmware]::BootNextSticks() + ", and BootNext afterwards: " + [Roomie.Firmware]::BootNext()
 '''
 
 
@@ -648,13 +648,13 @@ def scenario_omarchy(bench):
     bench.secure_boot = False
     vm, s = bench.fresh()
     s.desktop()
-    s.get_hop()
+    s.get_roomie()
     s.open_as_a_person('omarchy-elevation-prompt')
     s.settle()
     install(vm, s, 'omarchy', row=9)
     print(vm.ps(r'''
-"state.json there: " + (Test-Path C:\ProgramData\hop\state.json)
-Get-Content (Get-ChildItem C:\ProgramData\hop\logs\*.log | Sort-Object LastWriteTime | Select-Object -Last 1).FullName -Tail 40
+"state.json there: " + (Test-Path C:\ProgramData\roomie\state.json)
+Get-Content (Get-ChildItem C:\ProgramData\roomie\logs\*.log | Sort-Object LastWriteTime | Select-Object -Last 1).FullName -Tail 40
 ''', timeout=60), flush=True)
 
 
@@ -662,7 +662,7 @@ def scenario_cancel(bench):
     """What put "ready" on a real PC with nothing installed: Cancel during Step 1, and a stray second click on Start."""
     vm, s = bench.fresh()
     s.desktop()
-    s.get_hop()
+    s.get_roomie()
     s.open_as_a_person()
     s.settle()
     s.press('Install', limit=30)
@@ -692,22 +692,22 @@ def scenario_cancel(bench):
         if 'Install' in names or 'Restart now' in names:
             break
     vm.shot('cancel-ended')
-    assert 'Restart now' not in s.names(), 'hop said ready after a Cancel'
+    assert 'Restart now' not in s.names(), 'roomie said ready after a Cancel'
     s.facts('after Cancel: no state.json, and nothing on the disk changed')
-    s.hop_log()
+    s.roomie_log()
 
 
 def scenario_biosbutton(bench):
     """A system that needs Secure Boot off, with it on: the button, its steps, and the restart into the firmware."""
     vm, s = bench.fresh()
     s.desktop()
-    s.get_hop()
+    s.get_roomie()
     s.open_as_a_person()
     s.settle()
-    s.click_hop(236, LINE_ONE_Y)
+    s.click_roomie(236, LINE_ONE_Y)
     time.sleep(1.5)
     # The fourth row: Pop!_OS.
-    s.click_hop(236, SYSTEM_ROW_Y + 3 * DRIVE_ROW_H)
+    s.click_roomie(236, SYSTEM_ROW_Y + 3 * DRIVE_ROW_H)
     time.sleep(3)
     vm.shot('bios-choose')
     print(s.names(), flush=True)
@@ -726,26 +726,26 @@ def scenario_firstorder(bench):
     Real firmware can't be made to ignore it, so the screen is reached by leaving BootNext set in Windows."""
     vm, s = bench.fresh()
     s.desktop()
-    s.get_hop()
+    s.get_roomie()
     s.open_as_a_person()
     s.settle()
     install(vm, s)
     s.press('Later', limit=30)
     time.sleep(10)
     print(vm.ps(r'''
-$path = 'C:\ProgramData\hop\state.json'
+$path = 'C:\ProgramData\roomie\state.json'
 $state = Get-Content $path -Raw | ConvertFrom-Json
 $state | Add-Member -NotePropertyName RestartedAt -NotePropertyValue (Get-Date).ToString('s') -Force
 $state | ConvertTo-Json -Depth 8 | Set-Content $path
 "restarted at " + $state.RestartedAt
 ''', timeout=60), flush=True)
     restart_and_wait(vm)
-    print(vm.ps(HOP_FIRMWARE + r'''
-$state = Get-Content C:\ProgramData\hop\state.json -Raw | ConvertFrom-Json
-[Hop.Firmware]::SetBootNext([int]$state.BootNumber)
+    print(vm.ps(ROOMIE_FIRMWARE + r'''
+$state = Get-Content C:\ProgramData\roomie\state.json -Raw | ConvertFrom-Json
+[Roomie.Firmware]::SetBootNext([int]$state.BootNumber)
 ''', timeout=60), flush=True)
     print(vm.ps(STARTUP_ORDER, timeout=60), flush=True)
-    windows = vm.ps(HOP_FIRMWARE + "'{0:X4}' -f [Hop.Firmware]::BootCurrent()", timeout=60).strip()
+    windows = vm.ps(ROOMIE_FIRMWARE + "'{0:X4}' -f [Roomie.Firmware]::BootCurrent()", timeout=60).strip()
     s.open_as_a_person('first-elevation-prompt')
     s.settle()
     vm.shot('first-came-back')
@@ -766,7 +766,7 @@ $state = Get-Content C:\ProgramData\hop\state.json -Raw | ConvertFrom-Json
 
 
 def undo_after_linux(vm, s, before):
-    """Back in Windows from the live system: hop's Undo, and whether it all went back."""
+    """Back in Windows from the live system: roomie's Undo, and whether it all went back."""
     for second in range(0, 240, 20):
         time.sleep(20)
         vm.shot(f'back-{second:03}s')
@@ -778,7 +778,7 @@ def undo_after_linux(vm, s, before):
     print(vm.ps('bcdedit /enum firmware', timeout=60), flush=True)
     s.open_as_a_person('undo-elevation-prompt')
     s.settle()
-    vm.shot('undo-hop-opens')
+    vm.shot('undo-roomie-opens')
     print(s.controls(), flush=True)
     print(vm.ps(STARTUP_ORDER, timeout=60), flush=True)
     s.press('Undo changes', limit=30)
@@ -786,7 +786,7 @@ def undo_after_linux(vm, s, before):
     vm.shot('undo-options')
     print(s.controls(), flush=True)
     # The first row: "Linux isn't installed yet".
-    s.click_hop(300, 240)
+    s.click_roomie(300, 240)
     time.sleep(1)
     vm.shot('undo-chosen')
     s.press('Remove', limit=30)
@@ -798,7 +798,7 @@ def undo_after_linux(vm, s, before):
     vm.shot('undo-ended')
     s.facts('after Undo')
     print(vm.ps('bcdedit /enum firmware; mountvol S: /s; Get-ChildItem S:\\EFI | Select-Object Name; mountvol S: /d', timeout=60), flush=True)
-    s.hop_log()
+    s.roomie_log()
     ui = s.ui()
     vm.click(ui['right'] - 24, ui['top'] + 22)
     restart_and_wait(vm)
@@ -813,7 +813,7 @@ def scenario_stuckinstall(bench):
     s.facts('as installed')
     make_space_stuck(vm)
     s.facts('after moving the paging file to the end')
-    s.get_hop()
+    s.get_roomie()
     make_room(vm, s)
     install(vm, s, tag='room-install')
     restart_and_wait(vm)

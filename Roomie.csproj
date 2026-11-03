@@ -8,14 +8,14 @@
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <RootNamespace>Hop</RootNamespace>
-    <AssemblyName>hop</AssemblyName>
+    <RootNamespace>Roomie</RootNamespace>
+    <AssemblyName>roomie</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>assets\hop.ico</ApplicationIcon>
-    <Version>0.3.2</Version>
-    <Product>hop</Product>
+    <ApplicationIcon>assets\roomie.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>roomie</Product>
     <Description>Install Linux next to Windows without a USB stick</Description>
-    <Copyright>Copyright 2026 Arjun Ingole</Copyright>
+    <Copyright>Copyright 2026 Rohan Patnaik, Arjun Ingole (MIT)</Copyright>
     <DebugType>none</DebugType>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
@@ -31,11 +31,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="engine\*.ps1" LogicalName="Hop.Engine.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="assets\hop.ico" LogicalName="Hop.Icon.ico" />
-    <EmbeddedResource Include="assets\fonts\*.ttf" LogicalName="Hop.Fonts.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="assets\logos\*.png" LogicalName="Hop.Logos.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="assets\brand\hop-mark-64.png" LogicalName="Hop.Logos.hop.png" />
+    <EmbeddedResource Include="engine\*.ps1" LogicalName="Roomie.Engine.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets\roomie.ico" LogicalName="Roomie.Icon.ico" />
+    <EmbeddedResource Include="assets\fonts\*.ttf" LogicalName="Roomie.Fonts.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets\logos\*.png" LogicalName="Roomie.Logos.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="assets\brand\roomie-mark-64.png" LogicalName="Roomie.Logos.roomie.png" />
   </ItemGroup>
 
 </Project>

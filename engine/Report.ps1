@@ -17,7 +17,7 @@ function Remove-PersonalNames([string]$Text) {
 
 function Get-Report {
     $lines = New-Object System.Collections.Generic.List[string]
-    $lines.Add("hop $($Sync.Version)")
+    $lines.Add("roomie $($Sync.Version)")
 
     Add-ReportSection $lines 'PC' {
         $os = Get-CimInstance Win32_OperatingSystem
@@ -27,7 +27,7 @@ function Get-Report {
         "Memory: $([math]::Round($pc.TotalPhysicalMemory / 1GB)) GB"
         "Firmware: $(if (Test-Uefi) { 'UEFI' } else { 'Legacy BIOS' }), Secure Boot $(if (Test-SecureBoot) { 'on' } else { 'off or unknown' })"
     }
-    Add-ReportSection $lines 'hop' {
+    Add-ReportSection $lines 'roomie' {
         "Status: $(Get-InstallStatus)"
         $state = Read-State
         if ($state) {
@@ -48,7 +48,7 @@ function Get-Report {
         "Last file Windows can't move: $(Get-ShrinkBlocker). Make room: $(Get-RoomPhase)"
         foreach ($p in Get-Partition -DiskNumber $c.DiskNumber | Sort-Object Offset) {
             $volume = try { $p | Get-Volume -ErrorAction SilentlyContinue } catch { $null }
-            $signature = try { [Hop.DiskProbe]::ReadSignature($p.DiskNumber, [int64]$p.Offset) } catch { 'unread' }
+            $signature = try { [Roomie.DiskProbe]::ReadSignature($p.DiskNumber, [int64]$p.Offset) } catch { 'unread' }
             '{0,2}  {1,8:N1} GB at {2,8:N1} GB  {3}  {4} {5} {6}' -f $p.PartitionNumber, ($p.Size / 1GB), ($p.Offset / 1GB), $p.GptType, $volume.FileSystemType, $volume.FileSystemLabel, $signature
         }
     }
@@ -64,10 +64,10 @@ function Get-Report {
         "Trusted: $((Get-UefiAuthorities (Get-SecureBootDb)) -join ', ')"
     }
     Add-ReportSection $lines 'Startup menu' {
-        $order = ([Hop.Firmware]::BootOrderNumbers() | ForEach-Object { '{0:X4}' -f $_ }) -join ' '
-        $next = [Hop.Firmware]::BootNext()
-        "BootCurrent $('{0:X4}' -f [Hop.Firmware]::BootCurrent()), BootNext $(if ($null -eq $next) { 'not set' } else { '{0:X4}' -f $next }), BootOrder $order"
-        foreach ($entry in [Hop.Firmware]::ListEntries()) {
+        $order = ([Roomie.Firmware]::BootOrderNumbers() | ForEach-Object { '{0:X4}' -f $_ }) -join ' '
+        $next = [Roomie.Firmware]::BootNext()
+        "BootCurrent $('{0:X4}' -f [Roomie.Firmware]::BootCurrent()), BootNext $(if ($null -eq $next) { 'not set' } else { '{0:X4}' -f $next }), BootOrder $order"
+        foreach ($entry in [Roomie.Firmware]::ListEntries()) {
             'Boot{0:X4}  {1}  {2}' -f $entry.Number, $entry.Description, $entry.Path
         }
     }

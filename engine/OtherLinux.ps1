@@ -22,10 +22,10 @@ function Get-DiskGuids([object[]]$Disks) {
     try { (Get-WindowsEsp).Guid } catch { }
 }
 
-# Startup entries for a Linux boot loader on these disks, other than hop's own.
+# Startup entries for a Linux boot loader on these disks, other than roomie's own.
 function Get-LinuxLoaders([object[]]$Disks) {
     $onDisk = @(Get-DiskGuids $Disks)
-    $entries = @(try { [Hop.Firmware]::ListEntries() } catch { Write-Log "Could not read startup entries: $($_.Exception.Message)" })
+    $entries = @(try { [Roomie.Firmware]::ListEntries() } catch { Write-Log "Could not read startup entries: $($_.Exception.Message)" })
     @($entries | Where-Object {
             $_.PartitionGuid -and $onDisk -contains $_.PartitionGuid -and $_.Path -and
             $_.Path -notlike '\EFI\Microsoft\*' -and $_.Description -notmatch $EntryPattern -and
@@ -44,7 +44,7 @@ function Get-LinuxPartitions($Partitions) {
     $linux
 }
 
-# Another Linux on the Windows disk, or on a disk where hop put it.
+# Another Linux on the Windows disk, or on a disk where roomie put it.
 function Get-OtherSystem {
     $windowsDisk = (Get-WindowsPartition).DiskNumber
     $known = @(Get-LinuxDisks)
@@ -55,7 +55,7 @@ function Get-OtherSystem {
     }
 }
 
-# Whether a Linux hop isn't removing could be somewhere else, on another disk or one that's unplugged.
+# Whether a Linux roomie isn't removing could be somewhere else, on another disk or one that's unplugged.
 function Test-LinuxElsewhere([int]$Disk) {
     $guid = (Get-Disk -Number $Disk).Guid
     if (@(Get-LinuxDisks | Where-Object { $_ -ne $guid }).Count) { return $true }
@@ -66,7 +66,7 @@ function Test-LinuxElsewhere([int]$Disk) {
 }
 
 function Get-FileSystemUuid($Partition) {
-    try { [Hop.DiskProbe]::ReadUuid($Partition.DiskNumber, [int64]$Partition.Offset) } catch { $null }
+    try { [Roomie.DiskProbe]::ReadUuid($Partition.DiskNumber, [int64]$Partition.Offset) } catch { $null }
 }
 
 # The IDs each loader folder's small grub.cfg names: that's how GRUB finds the Linux it belongs to.
@@ -150,7 +150,7 @@ function Get-OtherSelection($Partitions) {
 # unreadable to Windows isn't enough: a locked BitLocker drive is unreadable too.
 function Test-LinuxSignature($Partition) {
     if ($Partition.IsSystem -or $Partition.IsBoot) { return $false }
-    $found = try { [Hop.DiskProbe]::ReadSignature($Partition.DiskNumber, [int64]$Partition.Offset) } catch {
+    $found = try { [Roomie.DiskProbe]::ReadSignature($Partition.DiskNumber, [int64]$Partition.Offset) } catch {
         Write-Log "Could not read partition $($Partition.PartitionNumber): $($_.Exception.Message)"
         $null
     }
@@ -175,7 +175,7 @@ function Remove-PartitionByGuid([string]$Guid, [int]$DiskNumber) {
     # diskpart numbers partitions its own way. Its details have to show where this one starts, or it isn't this one.
     $detail = Invoke-Diskpart @("select disk $($partition.DiskNumber)", "select partition $($partition.PartitionNumber)", 'detail partition', 'exit')
     if ($detail -notmatch "(?<![0-9])$([int64]$partition.Offset)(?![0-9])") {
-        throw "hop couldn't check which partition diskpart would delete, so it deleted nothing. Delete partition $($partition.PartitionNumber) in Disk Management if you're sure it isn't needed."
+        throw "roomie couldn't check which partition diskpart would delete, so it deleted nothing. Delete partition $($partition.PartitionNumber) in Disk Management if you're sure it isn't needed."
     }
     $output = Invoke-Diskpart @("select disk $($partition.DiskNumber)", "select partition $($partition.PartitionNumber)", 'delete partition override', 'exit')
     # This way diskpart doesn't report failure in its exit code, so what counts is whether it's gone. Windows can take a moment to notice.
@@ -191,7 +191,7 @@ function Remove-OtherSystem([string]$Selection) {
     if (-not $other) { throw 'There is no other Linux on this drive.' }
     if ($Selection -cne $other.Selection) { throw 'The Linux partitions on this drive have changed, so nothing was removed. Go back and check the list again.' }
     Set-Status "Removing $($other.Name)..."
-    foreach ($name in @($other.Kept)) { if ($name) { Write-Log "Kept the startup entry for $name, which hop can't tie to this Linux." } }
+    foreach ($name in @($other.Kept)) { if ($name) { Write-Log "Kept the startup entry for $name, which roomie can't tie to this Linux." } }
 
     # Partitions first: if one can't go, trying again still finds it all, and the startup entry still works.
     foreach ($partition in $other.Partitions) {
@@ -200,7 +200,7 @@ function Remove-OtherSystem([string]$Selection) {
     }
 
     foreach ($entry in $other.Entries) {
-        [Hop.Firmware]::DeleteBootEntry($entry.Number)
+        [Roomie.Firmware]::DeleteBootEntry($entry.Number)
         Write-Log ('Removed startup entry Boot{0:X4} ({1}).' -f $entry.Number, $entry.Description)
     }
 

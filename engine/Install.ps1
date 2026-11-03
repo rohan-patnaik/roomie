@@ -4,7 +4,7 @@ function Invoke-Install([string]$DistroId, [string]$IsoPath, [int]$LinuxGB, [str
     Set-Stage 0
     Set-Status 'Checking this PC...'
     Test-System
-    if ((Get-InstallStatus) -ne 'none') { throw 'hop found changes from an earlier attempt. Clean them up first.' }
+    if ((Get-InstallStatus) -ne 'none') { throw 'roomie found changes from an earlier attempt. Clean them up first.' }
     $distro = Get-Distro $DistroId $IsoPath
     Assert-SecureBootAllows $distro
     Assert-FirmwareAccess
@@ -87,7 +87,7 @@ function Invoke-Install([string]$DistroId, [string]$IsoPath, [int]$LinuxGB, [str
         }
         Update-BootConfig $distro "$letter`:\" -FullDisk:$FullDisk
         if ($FullDisk -and -not (Test-FullDiskConfig $distro "$letter`:\")) {
-            throw "hop couldn't change $($distro.Name)'s startup menu to let go of the disk."
+            throw "roomie couldn't change $($distro.Name)'s startup menu to let go of the disk."
         }
         $state.Copied = $true
         Save-State $state
@@ -127,7 +127,7 @@ function Get-StartupInfo {
     # Only for a new install: what stops an install must not stop someone undoing one.
     if ($status -eq 'none') { Test-System }
     $state = Read-State
-    # C: can't always be measured, for example when it isn't NTFS and hop is here for another drive.
+    # C: can't always be measured, for example when it isn't NTFS and roomie is here for another drive.
     $space = try { Get-SpaceInfo } catch { Write-Log "Could not measure C:: $($_.Exception.Message)"; $null }
     $volume = Get-Volume -DriveLetter $env:SystemDrive.TrimEnd(':')
     $disk = if ($space) { Get-Disk -Number $space.Partition.DiskNumber }
@@ -165,7 +165,7 @@ function Get-StartupInfo {
         RoomNotice = $(try { Get-RoomNotice } catch { Write-Log "Could not check Make room's record: $($_.Exception.Message)" })
         Other     = $other
         Status    = $status
-        Leftovers = @(if ($status -ne 'none') { try { Get-LeftoverList | Select-Object -Unique } catch { Write-Log "Could not list what hop left: $($_.Exception.Message)" } })
+        Leftovers = @(if ($status -ne 'none') { try { Get-LeftoverList | Select-Object -Unique } catch { Write-Log "Could not list what roomie left: $($_.Exception.Message)" } })
         State     = $state
         CameBack  = $status -eq 'ready' -and (Test-CameBack $state)
         SecureBoot = Test-SecureBoot
@@ -179,7 +179,7 @@ function Get-StartupInfo {
     }
 }
 
-# True when hop restarted the PC for the installer and Windows has started since.
+# True when roomie restarted the PC for the installer and Windows has started since.
 function Test-CameBack($State) {
     if (-not $State.RestartedAt) { return $false }
     (Get-CimInstance Win32_OperatingSystem).LastBootUpTime -gt [datetime]$State.RestartedAt
@@ -195,7 +195,7 @@ function Get-StateDistro($State) {
 function Get-StateSteps {
     $state = Read-State
     # Steps made up from nothing would look real, with a size of 0 GB.
-    if (-not $state) { throw 'hop has no record of an installer on this PC. Open hop again and install it.' }
+    if (-not $state) { throw 'roomie has no record of an installer on this PC. Open roomie again and install it.' }
     Get-Steps (Get-StateDistro $state) $state.LinuxGB $state
 }
 
@@ -204,8 +204,8 @@ function Restart-IntoInstaller {
     Invoke-InstallerRestart '/r', '/t', '0'
 }
 
-# For a PC that won't follow the one-time start. This one lasts, so hop's entry stays first until
-# Windows and hop are back, or the Linux installer puts its own first. Refused by the firmware, nothing else changed.
+# For a PC that won't follow the one-time start. This one lasts, so roomie's entry stays first until
+# Windows and roomie are back, or the Linux installer puts its own first. Refused by the firmware, nothing else changed.
 function Restart-IntoInstallerFirst {
     Set-InstallerForNextStart
     $state = Read-State
@@ -214,27 +214,27 @@ function Restart-IntoInstallerFirst {
     }
     $state | Add-Member -NotePropertyName InstallerFirst -NotePropertyValue $true -Force
     Save-State $state
-    Write-Log ('Boot{0:X4} now starts first, until hop opens again.' -f [int]$state.BootNumber)
+    Write-Log ('Boot{0:X4} now starts first, until roomie opens again.' -f [int]$state.BootNumber)
     Invoke-InstallerRestart '/r', '/t', '0'
 }
 
 function Test-InstallerStillFirst($State) {
-    try { @([Hop.Firmware]::BootOrderNumbers())[0] -eq [int]$State.BootNumber } catch { $false }
+    try { @([Roomie.Firmware]::BootOrderNumbers())[0] -eq [int]$State.BootNumber } catch { $false }
 }
 
 function Move-InstallerInOrder([int]$Number, [switch]$First) {
-    [Hop.Firmware]::MoveInBootOrder($Number, [bool]$First)
+    [Roomie.Firmware]::MoveInBootOrder($Number, [bool]$First)
 }
 
-# Back in Windows, restarts have to go to Windows again. Only hop's entry moves, and only if it's still first:
-# anything put first since, such as Linux's own entry, stays. The note stays too, so hop doesn't offer this again.
+# Back in Windows, restarts have to go to Windows again. Only roomie's entry moves, and only if it's still first:
+# anything put first since, such as Linux's own entry, stays. The note stays too, so roomie doesn't offer this again.
 function Restore-InstallerOrder($State) {
     if (-not $State.InstallerFirst -or $null -eq $State.BootNumber) { return }
     try {
-        $order = @([Hop.Firmware]::BootOrderNumbers())
+        $order = @([Roomie.Firmware]::BootOrderNumbers())
         if ($order.Count -gt 1 -and $order[0] -eq [int]$State.BootNumber) {
             if (Move-InstallerInOrder $State.BootNumber) { Write-Log 'Windows starts first again.' }
-            else { Write-Log "The firmware didn't keep hop's entry out of first place." }
+            else { Write-Log "The firmware didn't keep roomie's entry out of first place." }
         }
     } catch { Write-Log "Could not put the startup order back: $($_.Exception.Message)" }
 }
@@ -279,9 +279,9 @@ function Invoke-Shutdown([string[]]$Arguments) {
     if ($LASTEXITCODE -ne 0) { throw "Windows could not restart this PC: $($output.Trim())" }
 }
 
-# The volume that gave up the space hop is about to free, as a disk and an offset, or nothing
+# The volume that gave up the space roomie is about to free, as a disk and an offset, or nothing
 # when it came from free space. Older state files and plain leftovers on the Windows disk mean C:.
-function Get-SpaceOwner($State, $HopPartitions) {
+function Get-SpaceOwner($State, $RoomiePartitions) {
     if ($State -and $null -ne $State.TargetOffset) {
         if ($State.TargetKind -eq 'gap') { return }
         $disk = Get-StateDisk $State
@@ -293,7 +293,7 @@ function Get-SpaceOwner($State, $HopPartitions) {
     $windows = [pscustomobject]@{ Windows = $true }
     if ($State) { return $windows }
     $windowsDisk = (Get-WindowsPartition).DiskNumber
-    $first = @($HopPartitions | Where-Object { $_.Partition.DiskNumber -ne $windowsDisk } | Sort-Object { [int64]$_.Partition.Offset }) | Select-Object -First 1
+    $first = @($RoomiePartitions | Where-Object { $_.Partition.DiskNumber -ne $windowsDisk } | Sort-Object { [int64]$_.Partition.Offset }) | Select-Object -First 1
     if (-not $first) { return $windows }
     $disk = $first.Partition.DiskNumber
     $before = @(Get-Partition -DiskNumber $disk -ErrorAction SilentlyContinue | Where-Object { [int64]$_.Offset -lt [int64]$first.Partition.Offset } | Sort-Object { [int64]$_.Offset }) | Select-Object -Last 1
@@ -302,7 +302,7 @@ function Get-SpaceOwner($State, $HopPartitions) {
     [pscustomobject]@{ DiskNumber = $disk; Offset = [int64]$before.Offset; Windows = $false }
 }
 
-# Removes what hop made: its startup entries and partitions, found by their
+# Removes what roomie made: its startup entries and partitions, found by their
 # description and labels, so this also works when an earlier attempt failed half way.
 # With -InstallerOnly, Linux and its partitions stay.
 function Get-DriveBytes([string]$Letter) { [int64](Get-Partition -DriveLetter $Letter.TrimEnd(':') -ErrorAction Stop).Size }
@@ -320,18 +320,18 @@ function Invoke-Cleanup([switch]$InstallerOnly) {
         Write-Log 'Linux is installed, so only the installer will be removed.'
         $InstallerOnly = [switch]$true
     }
-    Set-Status 'Removing hop from the startup menu...'
+    Set-Status 'Removing roomie from the startup menu...'
     foreach ($id in @(Get-BcdEntries)) {
-        try { Invoke-Bcdedit /delete $id | Out-Null; Write-Log "Removed startup entry $id." } catch { Write-Log "Could not remove $id."; [void]$problems.Add("hop's startup entry $id is still in the startup menu.") }
+        try { Invoke-Bcdedit /delete $id | Out-Null; Write-Log "Removed startup entry $id." } catch { Write-Log "Could not remove $id."; [void]$problems.Add("roomie's startup entry $id is still in the startup menu.") }
     }
     foreach ($number in @(Get-FirmwareEntries)) {
-        # One the firmware refuses must not stop the rest. It still has hop's name, so it can be found later.
+        # One the firmware refuses must not stop the rest. It still has roomie's name, so it can be found later.
         try {
             Remove-FirmwareEntry $number
             Write-Log ('Removed startup entry Boot{0:X4}.' -f $number)
         } catch {
             Write-Log ('Could not remove startup entry Boot{0:X4}: {1}' -f $number, $_.Exception.Message)
-            [void]$problems.Add(('hop''s startup entry Boot{0:X4} is still in the startup menu. The firmware refused to remove it.' -f $number))
+            [void]$problems.Add(('roomie''s startup entry Boot{0:X4} is still in the startup menu. The firmware refused to remove it.' -f $number))
         }
     }
     try {
@@ -344,14 +344,14 @@ function Invoke-Cleanup([switch]$InstallerOnly) {
         }
     } catch {
         Write-Log "Could not tidy the EFI system partition: $($_.Exception.Message)"
-        [void]$problems.Add('hop''s startup files may still be on the EFI system partition. They do no harm.')
+        [void]$problems.Add('roomie''s startup files may still be on the EFI system partition. They do no harm.')
     }
 
     $labels = if ($InstallerOnly) { $InstallerLabels + $LiveLabel } else { $InstallerLabels + $LiveLabel, $RootLabel, $BootLabel }
     # An installer may keep the boot partition, but one that left it empty never will use it.
-    $hopPartitions = @(Get-HopPartitions | Where-Object { $_.Label -in $labels -or ($InstallerOnly -and $_.Label -eq $BootLabel -and (Test-EmptyPartition $_.Partition)) })
+    $roomiePartitions = @(Get-RoomiePartitions | Where-Object { $_.Label -in $labels -or ($InstallerOnly -and $_.Label -eq $BootLabel -and (Test-EmptyPartition $_.Partition)) })
     # Before anything goes: with no state file, the neighbours say whose space it was.
-    $owner = try { Get-SpaceOwner $state $hopPartitions } catch { Write-Log "Could not tell whose space it was: $($_.Exception.Message)"; $null }
+    $owner = try { Get-SpaceOwner $state $roomiePartitions } catch { Write-Log "Could not tell whose space it was: $($_.Exception.Message)"; $null }
     # A crash can come after a shrink and before saying it happened. Only its real size says so, so
     # a drive that never shrank still doesn't take free space that was already there.
     if ($owner -and $state.SizeBeforeShrink -and $state.WindowsShrunk -eq $false) {
@@ -370,16 +370,16 @@ function Invoke-Cleanup([switch]$InstallerOnly) {
     $leftovers = @(Get-RecordedPartitions $state $roles)
     # With Linux staying, Windows taking a partition away renumbers Linux's after it, and GRUB then stops at
     # "no such partition". So they stay, which does no harm.
-    $keepForLinux = $InstallerOnly -and (@($hopPartitions).Count -or $leftovers.Count) -and (Test-RemovalRenumbersLinux (@($hopPartitions | ForEach-Object { $_.Partition }) + $leftovers) ([int]@(@($hopPartitions | ForEach-Object { $_.Partition }) + $leftovers)[0].DiskNumber))
+    $keepForLinux = $InstallerOnly -and (@($roomiePartitions).Count -or $leftovers.Count) -and (Test-RemovalRenumbersLinux (@($roomiePartitions | ForEach-Object { $_.Partition }) + $leftovers) ([int]@(@($roomiePartitions | ForEach-Object { $_.Partition }) + $leftovers)[0].DiskNumber))
     if ($keepForLinux) {
         $bytes = [int64]0
-        foreach ($partition in @(@($hopPartitions | ForEach-Object { $_.Partition }) + $leftovers)) { if ($partition.Size) { $bytes += [int64]$partition.Size } }
+        foreach ($partition in @(@($roomiePartitions | ForEach-Object { $_.Partition }) + $leftovers)) { if ($partition.Size) { $bytes += [int64]$partition.Size } }
         $gb = [int][math]::Round($bytes / 1GB)
         Write-Log 'Kept the installer partition: removing it would renumber the Linux partition after it.'
-        [void]$problems.Add("hop left its $(if ($gb) { "$gb GB " })installer partition, because Windows would renumber the Linux partition after it, and Linux wouldn't start. It does no harm, and Windows and Linux start as before.")
-        $hopPartitions = @(); $leftovers = @()
+        [void]$problems.Add("roomie left its $(if ($gb) { "$gb GB " })installer partition, because Windows would renumber the Linux partition after it, and Linux wouldn't start. It does no harm, and Windows and Linux start as before.")
+        $roomiePartitions = @(); $leftovers = @()
     }
-    foreach ($found in $hopPartitions) {
+    foreach ($found in $roomiePartitions) {
         Set-Status "Removing the $($found.Label) partition..."
         Remove-PartitionAt $found.Partition.DiskNumber $found.Partition.Offset
     }
@@ -392,11 +392,11 @@ function Invoke-Cleanup([switch]$InstallerOnly) {
     foreach ($record in @($state.Partitions | Where-Object { $_ -and $_.Role -in $roles -and -not $keepForLinux })) {
         $left = Get-PartitionAt (Get-StateDisk $state) ([int64]$record.Offset)
         if ($left -and [int64]$left.Size -eq [int64]$record.Size -and -not (Get-VolumeOf $left).FileSystemLabel) {
-            [void]$problems.Add(('A {0:N0} GB partition hop made is still on the disk. You can delete it in Disk Management.' -f ($left.Size / 1GB)))
+            [void]$problems.Add(('A {0:N0} GB partition roomie made is still on the disk. You can delete it in Disk Management.' -f ($left.Size / 1GB)))
         }
     }
 
-    # Free space that was next to the drive before hop started stays free, unless it was shrunk.
+    # Free space that was next to the drive before roomie started stays free, unless it was shrunk.
     # With Linux staying, the installer's space goes to that drive, if it's next to it: builds
     # before InstallerNextToWindows put it after Linux, where Windows can't reach it.
     $growWindows = if ($InstallerOnly) { $state.InstallerNextToWindows } else { $null -eq $state -or $state.WindowsShrunk -ne $false }
@@ -419,11 +419,11 @@ function Invoke-Cleanup([switch]$InstallerOnly) {
         } catch {
             # The partitions are gone by now, so trying again couldn't help, and the rest still has to happen.
             Write-Log "Could not give the space back: $($_.Exception.Message)"
-            $Sync.SpaceNote = "The space it used stays free, because hop couldn't give it back to the drive it came from. That drive may be gone, or Windows may have refused."
+            $Sync.SpaceNote = "The space it used stays free, because roomie couldn't give it back to the drive it came from. That drive may be gone, or Windows may have refused."
         }
     }
 
-    # So hop can offer to remove it later: nothing else would say that Linux on this disk is hop's.
+    # So roomie can offer to remove it later: nothing else would say that Linux on this disk is roomie's.
     if ($InstallerOnly -and $state.OnWindowsDisk -eq $false) { Add-LinuxDisk $state.DiskGuid }
 
     # Only without Linux: Fast Startup stays off for a dual boot, because it locks the Windows drive.
@@ -436,5 +436,5 @@ function Invoke-Cleanup([switch]$InstallerOnly) {
     }
 
     foreach ($path in @($StatePath, $LegacyStatePath)) { if (Test-Path $path) { Remove-Item -LiteralPath $path -Force } }
-    Set-Status $(if ($problems.Count) { 'hop couldn''t remove everything.' } else { 'hop changes removed.' }) 100
+    Set-Status $(if ($problems.Count) { 'roomie couldn''t remove everything.' } else { 'roomie changes removed.' }) 100
 }

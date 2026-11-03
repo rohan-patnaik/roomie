@@ -7,28 +7,28 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>
-    /// The copy of hop that Make room's scheduled tasks start, elevated and without asking. If it could be
+    /// The copy of roomie that Make room's scheduled tasks start, elevated and without asking. If it could be
     /// replaced from an ordinary process, those tasks would be a way around UAC, so it lives in a new
     /// folder only administrators can write to, under %ProgramData%, whose default rights would let any
     /// user create files. The folder's name can't be guessed and it's made with its rights in place, so
-    /// nothing can be waiting there. Called from the engine scripts as [Hop.RestartCopy].
+    /// nothing can be waiting there. Called from the engine scripts as [Roomie.RestartCopy].
     /// </summary>
     public static class RestartCopy
     {
-        public const string FolderPrefix = "hop-restart-";
+        public const string FolderPrefix = "roomie-restart-";
         const uint QueryLimitedInformation = 0x1000;
 
-        /// <summary>Copies the running hop to a new folder under parent, and returns the copy's path.</summary>
+        /// <summary>Copies the running roomie to a new folder under parent, and returns the copy's path.</summary>
         public static string Create(string parent)
         {
             string folder = Path.Combine(parent, FolderPrefix + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder, ProtectedRights());
             try
             {
-                string copy = Path.Combine(folder, "hop.exe");
+                string copy = Path.Combine(folder, "roomie.exe");
                 CopyRunningImage(copy);
                 return copy;
             }
@@ -52,7 +52,7 @@ namespace Hop
         }
 
         /// <summary>
-        /// The file this process is really running from. hop.exe may be in the user's Downloads, and a running
+        /// The file this process is really running from. roomie.exe may be in the user's Downloads, and a running
         /// file can be renamed there and another put in its place, so the path it was started from proves nothing.
         /// Windows keeps a running image from being written to. Opening it stops it being renamed, and asking
         /// again after that proves what's open is that image.
@@ -63,7 +63,7 @@ namespace Hop
             using (var source = new FileStream(image, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 if (!string.Equals(RunningImage(), image, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("hop's file was moved while it was being copied.");
+                    throw new IOException("roomie's file was moved while it was being copied.");
                 using (var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                     source.CopyTo(target);
             }
@@ -107,7 +107,7 @@ namespace Hop
         }
 
         /// <summary>
-        /// A running file can't delete itself, so something has to do it once hop has gone. The tasks still
+        /// A running file can't delete itself, so something has to do it once roomie has gone. The tasks still
         /// need the copy while Make room's settings are off, which is what that file saying so means.
         /// </summary>
         public static void RemoveOwnAfterExit()
@@ -115,7 +115,7 @@ namespace Hop
             try
             {
                 string folder = OwnFolder();
-                string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "hop", "make-room.json");
+                string state = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "roomie", "make-room.json");
                 if (folder == null || File.Exists(state)) return;
                 string cmd = Path.Combine(Environment.SystemDirectory, "cmd.exe");
                 Process.Start(new ProcessStartInfo(cmd, $"/c ping -n 6 127.0.0.1 >nul & rmdir /s /q \"{folder}\"")
@@ -129,7 +129,7 @@ namespace Hop
         }
 
         /// <summary>
-        /// For the copy hop is running from, once nothing needs it: Windows deletes it as it next starts. A restart
+        /// For the copy roomie is running from, once nothing needs it: Windows deletes it as it next starts. A restart
         /// from this window, which is how Install ends, would otherwise leave it behind for good.
         /// </summary>
         public static void RemoveAtNextStart(string folder)

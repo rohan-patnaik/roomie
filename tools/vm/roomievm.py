@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Runs a real Windows in QEMU with OVMF and drives it from outside, as a person at the PC would.
 
-Keys and the mouse go in through QEMU, so they reach the elevation prompt and hop's elevated
+Keys and the mouse go in through QEMU, so they reach the elevation prompt and roomie's elevated
 window alike. Screens come out through screendump. An agent in the VM runs PowerShell for looking
 at what happened. Only the standard library, so it runs on a bare GitHub Actions runner.
 
-    hopvm.py build-image --iso windows.iso      install Windows and compress the disk
-    hopvm.py run <scenario> ...                 start from the image and run scenarios.py
+    roomievm.py build-image --iso windows.iso      install Windows and compress the disk
+    roomievm.py run <scenario> ...                 start from the image and run scenarios.py
 """
 import argparse
 import base64
@@ -24,11 +24,11 @@ import time
 import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = os.environ.get('HOPVM_WORK', '/mnt/hopvm')
+WORK = os.environ.get('ROOMIEVM_WORK', '/mnt/roomievm')
 IMAGE = os.path.join(WORK, 'image')
 RUN = os.path.join(WORK, 'run')
 FILES = os.path.join(WORK, 'files')
-OUT = os.environ.get('HOPVM_OUT', os.path.join(WORK, 'out'))
+OUT = os.environ.get('ROOMIEVM_OUT', os.path.join(WORK, 'out'))
 PORT = 8765
 OVMF_CODE = '/usr/share/OVMF/OVMF_CODE_4M.secboot.fd'
 OVMF_CODE_OFF = '/usr/share/OVMF/OVMF_CODE_4M.fd'
@@ -171,7 +171,7 @@ class Vm:
         if os.path.exists(self.qmp_path):
             os.unlink(self.qmp_path)
         code = OVMF_CODE if self.secure_boot else OVMF_CODE_OFF
-        argv = ['qemu-system-x86_64', '-name', 'hopvm', '-enable-kvm', '-machine', 'q35,smm=on,accel=kvm',
+        argv = ['qemu-system-x86_64', '-name', 'roomievm', '-enable-kvm', '-machine', 'q35,smm=on,accel=kvm',
                 '-cpu', 'host,-vmx,-svm,hv_relaxed,hv_vapic,hv_spinlocks=0x1fff,hv_time,hv_vpindex,hv_runtime,hv_synic,hv_stimer,hv_frequencies',
                 '-smp', str(self.cpus), '-m', f'{self.memory_gb}G',
                 '-global', 'driver=cfi.pflash01,property=secure,value=on',
@@ -184,12 +184,12 @@ class Vm:
                 '-device', 'qemu-xhci,id=xhci', '-device', 'usb-kbd,bus=xhci.0', '-device', 'usb-tablet,bus=xhci.0',
                 # No bootindex on the disk: the firmware has to go by its own BootOrder and BootNext, as a PC does.
                 '-drive', f'file={disk},if=none,id=os,format=qcow2,cache=unsafe,discard=unmap,aio=threads',
-                '-device', 'nvme,drive=os,serial=HOP0001',
+                '-device', 'nvme,drive=os,serial=ROOMIE0001',
                 '-display', 'none', '-serial', f'file:{OUT}/serial.log',
                 '-qmp', f'unix:{self.qmp_path},server=on,wait=off']
         for index, path in enumerate(self.extra_disks):
             argv += ['-drive', f'file={path},if=none,id=data{index},format=qcow2,cache=unsafe,discard=unmap,aio=threads',
-                     '-device', f'nvme,drive=data{index},serial=HOP100{index}']
+                     '-device', f'nvme,drive=data{index},serial=ROOMIE100{index}']
         for index, path in enumerate(cds):
             argv += ['-drive', f'file={path},if=none,id=cd{index},media=cdrom,readonly=on',
                      '-device', f'ide-cd,drive=cd{index},bus=ide.{index}' + (f',bootindex={index}' if boot_from_cd else '')]

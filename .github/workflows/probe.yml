@@ -1,6 +1,6 @@
 name: Real partitions
 
-# hop's real disk code on real partitions on virtual disks. Started by hand, before a release. See docs/TESTING.md.
+# roomie's real disk code on real partitions on virtual disks. Started by hand, before a release. See docs/TESTING.md.
 on:
   workflow_dispatch:
 

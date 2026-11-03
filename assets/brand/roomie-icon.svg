@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="roomie">
+  <rect x="2" y="2" width="96" height="96" rx="22.5" fill="#2b2f8f"/>
+  <g transform="translate(50 50) scale(.7) translate(-50 -51)">
+    <path d="M14 46L50 14L58 21.11V88H14Z" fill="#fff"/>
+    <path d="M63 25.56L86 46V88H63Z" fill="#ffc94a"/>
+  </g>
+</svg>

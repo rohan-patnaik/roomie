@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>
     /// Text measured and drawn by baseline with GDI+, so the embedded font, letter

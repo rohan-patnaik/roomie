@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>One piece of the sentence: plain words, or the system with its logo.</summary>
     sealed class Run

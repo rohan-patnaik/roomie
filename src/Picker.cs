@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>A row in a list that drops down from the sentence.</summary>
     sealed class PickerItem

@@ -3,7 +3,7 @@
 # booting one: see docs/TESTING.md for what was run and what wasn't.
 
 BeforeAll {
-    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithHop
+    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithRoomie
     Mock Write-Log { }
     Mock Get-DiskAttachment { 'internal' }
 
@@ -94,7 +94,7 @@ Describe 'Boot config for a full disk' {
         $edited | Should -BeLike "*archisobasedir=arch copytoram archisolabel=$LiveLabel *umount -l /run/archiso/bootmnt*"
     }
     It 'adds copytoram to Arch''s' {
-        Edit-With 'archiso' 'options  archisobasedir=arch archisolabel=HOPINSTALL' | Should -Be 'options  archisobasedir=arch copytoram archisolabel=HOPINSTALL'
+        Edit-With 'archiso' 'options  archisobasedir=arch archisolabel=ROOMIEINST' | Should -Be 'options  archisobasedir=arch copytoram archisolabel=ROOMIEINST'
     }
     It 'edits nothing unless asked: the usual install stays as it was' {
         $path = "$root\boot\grub\grub.cfg"
@@ -161,7 +161,7 @@ Describe 'Get-FullDiskBlocker' {
         Mock Get-MemoryBytes { [int64]8GB }
         Get-FullDiskBlocker (New-Offered) | Should -BeLike '*at least 10 GB of memory*'
     }
-    It 'passes on what stops hop using C: at all' {
+    It 'passes on what stops roomie using C: at all' {
         Mock Get-DriveBlocker { 'The Windows disk uses the old MBR layout.' }
         Get-FullDiskBlocker (New-Offered) | Should -BeLike '*MBR*'
     }
@@ -303,8 +303,8 @@ Describe 'Get-FullDiskPlan' {
 Describe 'Get-SystemsOnWindowsEsp' {
     BeforeEach {
         $script:esp = Join-Path $TestDrive ([guid]::NewGuid())
-        foreach ($folder in 'Microsoft', 'Boot', 'hop', 'ubuntu', 'Dell', 'refind') { New-Item -ItemType Directory -Path "$esp\EFI\$folder" -Force | Out-Null }
-        New-Item -ItemType File -Path "$esp\EFI\ubuntu\shimx64.efi", "$esp\EFI\hop\grubx64.efi", "$esp\EFI\Dell\update.efi", "$esp\EFI\Boot\grubx64.efi", "$esp\EFI\refind\refind_x64.efi" | Out-Null
+        foreach ($folder in 'Microsoft', 'Boot', 'roomie', 'ubuntu', 'Dell', 'refind') { New-Item -ItemType Directory -Path "$esp\EFI\$folder" -Force | Out-Null }
+        New-Item -ItemType File -Path "$esp\EFI\ubuntu\shimx64.efi", "$esp\EFI\roomie\grubx64.efi", "$esp\EFI\Dell\update.efi", "$esp\EFI\Boot\grubx64.efi", "$esp\EFI\refind\refind_x64.efi" | Out-Null
         Mock Get-WindowsEsp { [pscustomobject]@{ Guid = '{esp}' } }
         Mock Use-Esp { & $Action $script:esp }
         Mock Invoke-Bcdedit { '' }
@@ -314,7 +314,7 @@ Describe 'Get-SystemsOnWindowsEsp' {
             [pscustomobject]@{ Description = 'Elsewhere'; PartitionGuid = '{other}'; Path = '\EFI\refind\refind_x64.efi' }
         }
     }
-    It 'names a Linux by its startup entry, a folder by its name, and leaves out Windows, hop and makers'' tools' {
+    It 'names a Linux by its startup entry, a folder by its name, and leaves out Windows, roomie and makers'' tools' {
         Get-SystemsOnWindowsEsp | Should -Be @('refind', 'Linux Mint')
     }
     It 'lets a failure through, so that nobody is told it is safe' {
@@ -381,7 +381,7 @@ Describe 'Get-Plan for the installer alone' {
 
 Describe 'Invoke-Install with -FullDisk' {
     BeforeEach {
-        $Sync.Gate = New-Object Hop.CancelGate
+        $Sync.Gate = New-Object Roomie.CancelGate
         Mock Test-System { }
         Mock Get-InstallStatus { 'none' }
         Mock Get-Distro { New-Offered }
@@ -496,7 +496,7 @@ Describe 'Coming back to Windows without erasing' {
         Mock Get-LinuxLoaders { [pscustomobject]@{ Path = '\EFI\Microsoft\Boot\bootmgfw.efi' } }
         Mock Get-Partition { }
         Mock Get-LinuxPartitions { }
-        Mock Get-HopPartitions { [pscustomobject]@{ Partition = (New-Part 'H' ([int64]201GB) ([int64]8GB)); Label = $InstallerLabel; Letter = 'H' } }
+        Mock Get-RoomiePartitions { [pscustomobject]@{ Partition = (New-Part 'H' ([int64]201GB) ([int64]8GB)); Label = $InstallerLabel; Letter = 'H' } }
         Mock Get-FirmwareEntries { @(7) }
         Mock Get-BcdEntries { }
         Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like '*BOOTX64.EFI' }
@@ -513,7 +513,7 @@ Describe 'Coming back to Windows without erasing' {
         Mock Test-BootNextIgnored { $false }
         Mock Test-SecureBoot { $false }
         Mock Get-BootMenuKey { 'F12' }
-        ((Get-ReturnedHelp).Steps -join ' ') | Should -BeLike '*Ubuntu installer (hop)*'
+        ((Get-ReturnedHelp).Steps -join ' ') | Should -BeLike '*Ubuntu installer (roomie)*'
     }
     It 'shows the steps for erasing, because that is what this setup is for' {
         $steps = Get-StateSteps

@@ -1,6 +1,6 @@
 # Runs once, elevated, the first time the test VM signs in. Makes the VM quiet and able to be driven,
 # then shuts it down so the disk can be compressed and cached. UAC, hibernation, the paging file and
-# Fast Startup stay as Windows set them, because that's what hop is being tested against.
+# Fast Startup stay as Windows set them, because that's what roomie is being tested against.
 $ErrorActionPreference = 'Continue'
 Start-Transcript -Path C:\probe-setup.log
 
@@ -11,8 +11,8 @@ Add-MpPreference -ExclusionPath C:\probe -ErrorAction SilentlyContinue
 # Stays signed in across restarts, which the logon count in the answer file wouldn't do.
 $winlogon = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
 Set-ItemProperty $winlogon AutoAdminLogon '1'
-Set-ItemProperty $winlogon DefaultUserName 'hop'
-Set-ItemProperty $winlogon DefaultPassword 'hop-probe-1'
+Set-ItemProperty $winlogon DefaultUserName 'roomie'
+Set-ItemProperty $winlogon DefaultPassword 'roomie-probe-1'
 Remove-ItemProperty $winlogon AutoLogonCount -ErrorAction SilentlyContinue
 
 # No screen lock, sleep or updates to get in the way of a test.
@@ -32,14 +32,14 @@ Set-ItemProperty $cloud DisableWindowsConsumerFeatures 1 -Type DWord
 Set-ItemProperty $cloud DisableSoftLanding 1 -Type DWord
 
 # Two ways in, both of which only run what the host running this VM sends: one in the signed-in
-# session, elevated, for looking at hop's windows, and one as SYSTEM in case that session is stuck.
+# session, elevated, for looking at roomie's windows, and one as SYSTEM in case that session is stuck.
 $user = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\probe\boot.ps1 user'
 $system = New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File C:\probe\boot.ps1 system'
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName 'hop probe user' -Action $user -Settings $settings -Force `
-    -Trigger (New-ScheduledTaskTrigger -AtLogOn -User hop) `
-    -Principal (New-ScheduledTaskPrincipal -UserId hop -LogonType Interactive -RunLevel Highest) | Out-Null
-Register-ScheduledTask -TaskName 'hop probe system' -Action $system -Settings $settings -Force `
+Register-ScheduledTask -TaskName 'roomie probe user' -Action $user -Settings $settings -Force `
+    -Trigger (New-ScheduledTaskTrigger -AtLogOn -User roomie) `
+    -Principal (New-ScheduledTaskPrincipal -UserId roomie -LogonType Interactive -RunLevel Highest) | Out-Null
+Register-ScheduledTask -TaskName 'roomie probe system' -Action $system -Settings $settings -Force `
     -Trigger (New-ScheduledTaskTrigger -AtStartup) `
     -Principal (New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest) | Out-Null
 

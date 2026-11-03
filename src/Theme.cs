@@ -7,7 +7,7 @@ using System.Drawing.Text;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>Colors, type and drawing helpers from the Paper design.</summary>
     static class Theme
@@ -58,7 +58,7 @@ namespace Hop
             foreach (var name in new[] { "InstrumentSans-400.ttf", "InstrumentSans-500.ttf" })
             {
                 byte[] data;
-                using (var stream = typeof(Theme).Assembly.GetManifestResourceStream("Hop.Fonts." + name))
+                using (var stream = typeof(Theme).Assembly.GetManifestResourceStream("Roomie.Fonts." + name))
                 using (var memory = new MemoryStream())
                 {
                     stream.CopyTo(memory);
@@ -156,7 +156,7 @@ namespace Hop
         {
             if (string.IsNullOrEmpty(name)) return IsoGlyph;
             if (logos.TryGetValue(name, out var image)) return image;
-            using (var stream = typeof(Theme).Assembly.GetManifestResourceStream("Hop.Logos." + name + ".png"))
+            using (var stream = typeof(Theme).Assembly.GetManifestResourceStream("Roomie.Logos." + name + ".png"))
                 image = stream == null ? IsoGlyph : new Bitmap(stream);
             return logos[name] = image;
         }

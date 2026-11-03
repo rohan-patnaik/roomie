@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace Hop
+namespace Roomie
 {
     static class Program
     {
@@ -18,7 +18,7 @@ namespace Hop
             AppDomain.CurrentDomain.ProcessExit += (s, e) => RestartCopy.RemoveOwnAfterExit();
 
             // From the very start, because nobody would see a problem otherwise. The safety net has no window
-            // and may have nobody there, and a message waiting for an answer would keep hop locked.
+            // and may have nobody there, and a message waiting for an answer would keep roomie locked.
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => ReportCrash(e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (s, e) =>
@@ -33,9 +33,9 @@ namespace Hop
             {
                 if (!first)
                 {
-                    // Make room's safety net, while hop is open and still needs the settings off. It tries again later.
+                    // Make room's safety net, while roomie is open and still needs the settings off. It tries again later.
                     if (restoring) return;
-                    MessageBox.Show("hop is already running. If you can't see its window, it's putting settings back, so try again in a few minutes.", "hop", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show("roomie is already running. If you can't see its window, it's putting settings back, so try again in a few minutes.", "roomie", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
@@ -43,7 +43,7 @@ namespace Hop
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
                 {
                     if (!restoring)
-                        MessageBox.Show($"hop can't make its folder safe to use, so it hasn't changed anything.\n\nRestart this PC and open hop again.\n\n{ex.Message}", "hop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        MessageBox.Show($"roomie can't make its folder safe to use, so it hasn't changed anything.\n\nRestart this PC and open roomie again.\n\n{ex.Message}", "roomie", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     return;
                 }
 
@@ -62,17 +62,17 @@ namespace Hop
             }
         }
 
-        /// <summary>The argument Make room's safety-net task runs hop with. No window: nobody may be there to see it.</summary>
+        /// <summary>The argument Make room's safety-net task runs roomie with. No window: nobody may be there to see it.</summary>
         const string RestoreArgument = "--restore-room";
 
-        const string InstanceLock = @"Global\hop-installer";
+        const string InstanceLock = @"Global\roomie-installer";
 
-        /// <summary>A stuck safety net can't be allowed to keep hop locked. Whatever it didn't finish, it tries again later.</summary>
+        /// <summary>A stuck safety net can't be allowed to keep roomie locked. Whatever it didn't finish, it tries again later.</summary>
         static readonly TimeSpan RestoreLimit = TimeSpan.FromMinutes(5);
 
         /// <summary>
         /// A lock has the rights of the process that made it, and by default a SYSTEM process doesn't let
-        /// administrators open its. So hop's says they can. One made by an older build's task can still refuse,
+        /// administrators open its. So roomie's says they can. One made by an older build's task can still refuse,
         /// which means it's in use.
         /// </summary>
         static Mutex OpenInstanceLock(out bool first)
@@ -101,12 +101,12 @@ namespace Hop
         static void ReportCrash(Exception ex)
         {
             string path = LogCrash(ex);
-            MessageBox.Show($"hop ran into a problem it didn't expect.\n\n{ex?.Message}\n\nDetails are in {path}", "hop", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show($"roomie ran into a problem it didn't expect.\n\n{ex?.Message}\n\nDetails are in {path}", "roomie", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         static string LogCrash(Exception ex)
         {
-            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "hop", "logs");
+            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "roomie", "logs");
             string path = Path.Combine(folder, "crash.log");
             if (!StateFolder.Ready) return path;
             try

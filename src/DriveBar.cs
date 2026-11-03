@@ -1,9 +1,9 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     enum DriveMode { Edit, Progress, Static, Stuck }
 
@@ -35,7 +35,7 @@ namespace Hop
         public DriveMode Mode = DriveMode.Edit;
         public string Status = "";
         public string Legend;       // in place of the usual words about the installer
-        public int ReleaseGB;       // Stuck: how much hop can use, after its reserve
+        public int ReleaseGB;       // Stuck: how much roomie can use, after its reserve
         public string StuckFile;    // Stuck: the file in the way
         int linuxGB = 60;
 
@@ -255,7 +255,7 @@ namespace Hop
             var freeArea = beforeMark >= F(MinLabelWidth) || afterMark <= beforeMark
                 ? new RectangleF(freeLeft, bar.Y, beforeMark, bar.Height)
                 : new RectangleF(mark + F(4) + F(12), bar.Y, afterMark, bar.Height);
-            DrawLabels(g, freeArea, bottom, $"{Math.Max(0, WindowsGB - UsedGB)} GB free", $"hop can use {ReleaseGB} GB of it", Ink, DriveUsedText, $"{ReleaseGB} GB usable");
+            DrawLabels(g, freeArea, bottom, $"{Math.Max(0, WindowsGB - UsedGB)} GB free", $"roomie can use {ReleaseGB} GB of it", Ink, DriveUsedText, $"{ReleaseGB} GB usable");
 
             using (var brush = new SolidBrush(Ink)) g.FillRectangle(brush, mark, bar.Y, F(4), bar.Height);
         }

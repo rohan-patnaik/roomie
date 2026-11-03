@@ -1,11 +1,11 @@
 <#
-    Runs hop's real disk code against real partitions on throwaway virtual disks. It is not a
+    Runs roomie's real disk code against real partitions on throwaway virtual disks. It is not a
     Pester test because it changes disks, so it's named to stay out of Invoke-Pester's way.
     Only run it on a disposable Windows machine, as administrator, after a build:
 
         powershell -File tests\Probe-VirtualDisks.ps1
 
-    hop refuses virtual disks by design, and this doesn't change that. The refusal is checked
+    roomie refuses virtual disks by design, and this doesn't change that. The refusal is checked
     first, then this script hides the real disks and reports its own as NVMe with an alias
     called Get-Disk, which wins over the cmdlet in this process alone. It also stands in
     for what can't run here: the firmware, the EFI partition and restarting. Nothing in the
@@ -13,7 +13,7 @@
     format, shrink, undo and defrag.
 #>
 param(
-    [string]$Folder = (Join-Path $env:TEMP 'hop-probe'),
+    [string]$Folder = (Join-Path $env:TEMP 'roomie-probe'),
     [int]$CommandLimitSeconds = 180
 )
 
@@ -21,10 +21,10 @@ $root = Split-Path $PSScriptRoot -Parent
 $Sync = [hashtable]::Synchronized(@{ Log = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)); Version = 'probe' })
 . (Join-Path $root 'engine\Common.ps1')
 foreach ($module in Get-ChildItem (Join-Path $root 'engine\*.ps1') | Where-Object Name -ne 'Common.ps1') { . $module.FullName }
-[void][Reflection.Assembly]::LoadFrom((Join-Path $root 'bin\Release\hop.exe'))
+[void][Reflection.Assembly]::LoadFrom((Join-Path $root 'bin\Release\roomie.exe'))
 $ErrorActionPreference = 'Stop'
 $DefragLimitSeconds = 90
-$Sync.Gate = New-Object Hop.CancelGate
+$Sync.Gate = New-Object Roomie.CancelGate
 
 $script:Failures = New-Object Collections.ArrayList
 $script:Passes = 0
@@ -105,7 +105,7 @@ function Get-WindowsEsp { throw 'No EFI partition in the probe.' }
 function Add-TestFiles([string]$Letter, [int]$Count = 8, [int]$SizeMB = 64) {
     $random = New-Object Random 42
     $buffer = New-Object byte[] (1MB)
-    $folder = "$Letter`:\hop-probe-data"
+    $folder = "$Letter`:\roomie-probe-data"
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     for ($i = 0; $i -lt $Count; $i++) {
         $stream = [IO.File]::Create("$folder\file$i.bin")
@@ -114,7 +114,7 @@ function Add-TestFiles([string]$Letter, [int]$Count = 8, [int]$SizeMB = 64) {
     }
 }
 function Get-TestHash([string]$Letter) {
-    (Get-ChildItem "$Letter`:\hop-probe-data" -File | Sort-Object Name | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash }) -join ','
+    (Get-ChildItem "$Letter`:\roomie-probe-data" -File | Sort-Object Name | ForEach-Object { (Get-FileHash $_.FullName -Algorithm SHA256).Hash }) -join ','
 }
 function Get-Layout($DiskNumber) {
     (Storage\Get-Partition -DiskNumber $DiskNumber | Sort-Object Offset | ForEach-Object { '{0}+{1}' -f $_.Offset, $_.Size }) -join ' '
@@ -145,7 +145,7 @@ function New-FakeIso([string]$Path) {
     Add-Type -TypeDefinition @'
 using System.IO;
 using System.Runtime.InteropServices.ComTypes;
-public static class HopProbeIso {
+public static class RoomieProbeIso {
     public static void Save(object image, string path) {
         var stream = (IStream)image;
         var buffer = new byte[1048576];
@@ -165,15 +165,15 @@ public static class HopProbeIso {
     $image.FileSystemsToCreate = 3   # ISO 9660 and Joliet, as a real one has
     $image.VolumeName = 'FAKE'
     $image.Root.AddTree($tree, $false)
-    [HopProbeIso]::Save($image.CreateResultImage().ImageStream, $Path)
+    [RoomieProbeIso]::Save($image.CreateResultImage().ImageStream, $Path)
 }
 
 function Reset-Run {
     foreach ($path in @($StatePath, $LinuxDisksPath, $RoomPath)) { if (Test-Path $path) { Remove-Item -LiteralPath $path -Force } }
-    $Sync.Gate = New-Object Hop.CancelGate
+    $Sync.Gate = New-Object Roomie.CancelGate
 }
 
-# Something the probe makes itself look like Linux hop put there, which it isn't.
+# Something the probe makes itself look like Linux roomie put there, which it isn't.
 function Remove-LinuxDiskIfAny([string]$Guid) { Set-LinuxDisks (@(Get-LinuxDisks) | Where-Object { $_ -ne $Guid }) }
 
 function Find-Row([string]$Letter) { @(Get-DriveTargets) | Where-Object Letter -eq $Letter | Select-Object -First 1 }
@@ -202,7 +202,7 @@ try {
     $dHash = Get-TestHash $dLetter
     $eHash = Get-TestHash $eLetter
 
-    # The second disk: [X: data][free space][Y: exFAT, which hop can't shrink][free space]
+    # The second disk: [X: data][free space][Y: exFAT, which roomie can't shrink][free space]
     $vdiskB = New-VDisk 'second' 80
     $b = $vdiskB.Number
     $x = New-ProbeVolume $b 20GB 'SECOND'
@@ -215,7 +215,7 @@ try {
 
     Check 'the stand-in for Get-Disk is what the engine gets' ((Get-Command Get-Disk).CommandType -eq 'Alias' -and @(Get-Disk).Count -eq 2 -and @(Get-Disk)[0].BusType -eq 'NVMe') ''
 
-    Step 'hop refuses these disks when nothing pretends'
+    Step 'roomie refuses these disks when nothing pretends'
     $script:Pretend = $false
     $real = Storage\Get-Disk -Number $b
     Write-Output "  bus type of the virtual disk: $($real.BusType), number $($real.Number), GUID $($real.Guid)"
@@ -255,7 +255,7 @@ try {
     $source = Join-Path $Folder 'source.iso'
     [IO.File]::WriteAllBytes($source, (New-Object byte[] (2MB)))
     $folderOnD = Get-DownloadFolder $dLetter
-    Check 'the folder is on that drive' ($folderOnD -eq "$dLetter`:\hop") $folderOnD
+    Check 'the folder is on that drive' ($folderOnD -eq "$dLetter`:\roomie") $folderOnD
     $hash = (Get-FileHash $source -Algorithm SHA256).Hash
     $download = New-Download ('file:///' + ($source -replace '\\', '/')) $hash 0
     Get-Iso $download (Join-Path $folderOnD $download.FileName)
@@ -273,7 +273,7 @@ try {
     Invoke-Install 'ubuntu' $iso 6 $target ''
     $state = Read-State
     $afterD = Storage\Get-Partition -DiskNumber $a | Where-Object { [int64]$_.Offset -eq [int64]$d.Offset }
-    $installer = @(Get-HopPartitions) | Where-Object { $_.Label -eq $InstallerLabel }
+    $installer = @(Get-RoomiePartitions) | Where-Object { $_.Label -eq $InstallerLabel }
     Write-Output "  layout now: $(Get-Layout $a)"
     Check 'D: keeps its offset and has shrunk' ($afterD -and $afterD.Size -lt $d.Size) $afterD.Size
     Check 'D: shrank by what Linux and the installer need' ([int64]$d.Size - [int64]$afterD.Size -eq ([int64]6GB + [int64]4GB)) ([int64]$d.Size - [int64]$afterD.Size)
@@ -321,9 +321,9 @@ try {
     $menu = Get-Content "$letter`:\boot\grub\grub.cfg" -Raw
     Check 'the menu names the second partition, once' (([regex]::Matches($menu, "archisolabel=$LiveLabel ")).Count -eq 1 -and ([regex]::Matches($menu, 'systemd\.run_success_action=')).Count -eq 1) $menu
     Remove-DriveLetter $live
-    Check 'hop can tell both are its own, with no letter on the second' (@(Get-HopPartitions | Where-Object { $_.Label -in $InstallerLabel, $LiveLabel }).Count -eq 2) ''
+    Check 'roomie can tell both are its own, with no letter on the second' (@(Get-RoomiePartitions | Where-Object { $_.Label -in $InstallerLabel, $LiveLabel }).Count -eq 2) ''
     Remove-Item -LiteralPath $StatePath -Force
-    Check 'still, with no state file' (@(Get-HopPartitions | Where-Object { $_.Label -in $InstallerLabel, $LiveLabel }).Count -eq 2) ''
+    Check 'still, with no state file' (@(Get-RoomiePartitions | Where-Object { $_.Label -in $InstallerLabel, $LiveLabel }).Count -eq 2) ''
     Save-State $liveState
     Dismount-DiskImage -ImagePath $iso | Out-Null
     Invoke-Cleanup
@@ -336,11 +336,11 @@ try {
     Invoke-Install 'ubuntu' $iso 60 $target '' -FullDisk
     $state = Read-State
     $afterD = Storage\Get-Partition -DiskNumber $a | Where-Object { [int64]$_.Offset -eq [int64]$d.Offset }
-    $installer = @(Get-HopPartitions) | Where-Object { $_.Label -eq $InstallerLabel }
+    $installer = @(Get-RoomiePartitions) | Where-Object { $_.Label -eq $InstallerLabel }
     Write-Output "  layout now: $(Get-Layout $a)"
     Check 'D: shrank by the installer and no more' ([int64]$d.Size - [int64]$afterD.Size -eq [int64]4GB) ([int64]$d.Size - [int64]$afterD.Size)
     Check 'the state says what this is' ($state.FullDisk -eq $true -and $state.LinuxGB -eq 0) ($state | ConvertTo-Json -Compress)
-    Check 'only the installer is hop''s' (@(Get-HopPartitions).Count -eq 1) @(Get-HopPartitions).Count
+    Check 'only the installer is roomie''s' (@(Get-RoomiePartitions).Count -eq 1) @(Get-RoomiePartitions).Count
     Check 'the menu on the partition asks for the copy to memory' ((Get-Content "$($installer.Letter):\boot\grub\grub.cfg" -Raw) -match '/casper/vmlinuz toram nopersistent\s+--- quiet') (Get-Content "$($installer.Letter):\boot\grub\grub.cfg" -Raw)
     Check 'the steps say to erase, and name the disk' (((Get-StateSteps).Steps -join ' ') -like "*Erase disk and install*$($state.DiskName) ($($state.DiskGB) GB)*") ((Get-StateSteps).Steps -join ' ')
     Check 'status is ready, like any other' ((Get-InstallStatus) -eq 'ready') (Get-InstallStatus)
@@ -358,9 +358,9 @@ try {
     Step 'A2: same disk, second volume, prepared system, undo'
     Reset-Run
     Invoke-Install 'elementary' $iso 6 $target ''
-    $labels = (@(Get-HopPartitions).Label | Sort-Object) -join ','
+    $labels = (@(Get-RoomiePartitions).Label | Sort-Object) -join ','
     Check 'all three partitions are found by label' ($labels -eq "$InstallerLabel,$BootLabel,$RootLabel") $labels
-    Check 'the Linux partitions have no letter' (@(Get-HopPartitions | Where-Object { $_.Label -ne $InstallerLabel -and $_.Letter }).Count -eq 0) ''
+    Check 'the Linux partitions have no letter' (@(Get-RoomiePartitions | Where-Object { $_.Label -ne $InstallerLabel -and $_.Letter }).Count -eq 0) ''
     Invoke-Cleanup
     Check 'undo: layout is back' ((Get-Layout $a) -eq $beforeA) (Get-Layout $a)
     Check 'undo: data survived' ((Get-TestHash $dLetter) -eq $dHash) ''
@@ -368,10 +368,10 @@ try {
     Step 'A2b: partitions removed by hand, then Clean up'
     Reset-Run
     Invoke-Install 'elementary' $iso 6 $target ''
-    foreach ($left in @(Get-HopPartitions)) { Remove-PartitionAt $left.Partition.DiskNumber $left.Partition.Offset }
+    foreach ($left in @(Get-RoomiePartitions)) { Remove-PartitionAt $left.Partition.DiskNumber $left.Partition.Offset }
     $handD = Storage\Get-Partition -DiskNumber $a | Where-Object { [int64]$_.Offset -eq [int64]$d.Offset }
     Resize-Partition -DiskNumber $a -PartitionNumber $handD.PartitionNumber -Size ([int64]$d.Size)
-    Check 'hop calls it something to clean up' ((Get-InstallStatus) -eq 'leftover') (Get-InstallStatus)
+    Check 'roomie calls it something to clean up' ((Get-InstallStatus) -eq 'leftover') (Get-InstallStatus)
     Invoke-Cleanup
     Check 'clean up finishes, and nothing is left' ((Get-InstallStatus) -eq 'none') (Get-InstallStatus)
     Check 'and the layout is as it was' ((Get-Layout $a) -eq $beforeA) (Get-Layout $a)
@@ -386,7 +386,7 @@ try {
     }
     Invoke-Install 'elementary' $iso 6 $target ''
     Remove-Item function:New-Partition
-    Check 'they really started offline, and hop brought them online' (@($Sync.Log | Where-Object { $_ -like '*started offline*' }).Count -gt 0) (@($Sync.Log) -join ' / ')
+    Check 'they really started offline, and roomie brought them online' (@($Sync.Log | Where-Object { $_ -like '*started offline*' }).Count -gt 0) (@($Sync.Log) -join ' / ')
     Check 'the install still finishes' ((Get-InstallStatus) -eq 'ready') (Get-InstallStatus)
     Invoke-Cleanup
     Check 'undo: layout is back' ((Get-Layout $a) -eq $beforeA) (Get-Layout $a)
@@ -395,13 +395,13 @@ try {
     Reset-Run
     Invoke-Install 'elementary' $iso 6 $target ''
     $shrunk = Storage\Get-Partition -DiskNumber $a | Where-Object { [int64]$_.Offset -eq [int64]$d.Offset }
-    $root_ = @(Get-HopPartitions) | Where-Object Label -eq $RootLabel
+    $root_ = @(Get-RoomiePartitions) | Where-Object Label -eq $RootLabel
     Invoke-Cleanup -InstallerOnly
     $after = Storage\Get-Partition -DiskNumber $a | Where-Object { [int64]$_.Offset -eq [int64]$d.Offset }
     # Plus the boot partition next to it, which goes too when it's still empty.
     Check 'D: gets the installer''s space' ([int64]$after.Size -ge [int64]$shrunk.Size + 4GB) "$($after.Size) vs $($shrunk.Size)"
     Check 'the Linux partition is still there' ($null -ne (Storage\Get-Partition -DiskNumber $a | Where-Object { [int64]$_.Offset -eq [int64]$root_.Partition.Offset })) ''
-    foreach ($left in @(Get-HopPartitions)) { Remove-PartitionAt $left.Partition.DiskNumber $left.Partition.Offset }
+    foreach ($left in @(Get-RoomiePartitions)) { Remove-PartitionAt $left.Partition.DiskNumber $left.Partition.Offset }
     Resize-Partition -DiskNumber $a -PartitionNumber $after.PartitionNumber -Size ([int64]$d.Size)
     Check 'put back for the next run' ((Get-Layout $a) -eq $beforeA) (Get-Layout $a)
 
@@ -418,7 +418,7 @@ try {
     }
     Save-State $old
     Check 'the old file reads as ready' ((Get-InstallStatus) -eq 'ready') (Get-InstallStatus)
-    # An old file can't say the easy option would pick hop's space, so it gets the steps that don't depend on that.
+    # An old file can't say the easy option would pick roomie's space, so it gets the steps that don't depend on that.
     Check 'its steps are the manual ones' (((Get-Steps (Get-Distro 'ubuntu' '') 1 (Read-State)).Steps -join ' ') -like '*select the 1 GB of free space*') ''
     Invoke-Cleanup
     Check 'undo gives C: its space back' ((Get-Layout $a) -eq $beforeOld) "$(Get-Layout $a) vs $beforeOld"
@@ -434,7 +434,7 @@ try {
     Check 'X: did not shrink' ([int64]$afterX.Size -eq [int64]$x.Size) $afterX.Size
     Check 'the Windows disk was not touched' ((Get-Layout $a) -eq $vhdWindowsLayout) ''
     Check 'state says second disk' ($state.OnWindowsDisk -eq $false -and $state.DiskGuid -eq $vdiskB.Guid -and $state.WindowsShrunk -eq $false) ($state | ConvertTo-Json -Compress)
-    Check 'the installer is on the second disk' ((@(Get-HopPartitions) | Where-Object Label -eq $InstallerLabel).Partition.DiskNumber -eq $b) ''
+    Check 'the installer is on the second disk' ((@(Get-RoomiePartitions) | Where-Object Label -eq $InstallerLabel).Partition.DiskNumber -eq $b) ''
     Check 'status is ready' ((Get-InstallStatus) -eq 'ready') (Get-InstallStatus)
     $text = (Get-StateSteps | ForEach-Object { $_.Steps + $_.Notes }) -join "`n  "
     Write-Output "  steps:`n  $text"
@@ -444,7 +444,7 @@ try {
     $xPathsBefore = $xLetter
     Dismount-VDisk 'second'
     Check 'with the disk gone, the setup is a leftover' ((Get-InstallStatus) -eq 'leftover') (Get-InstallStatus)
-    Check 'and hop can tell the disk is missing' ($null -eq (Get-StateDisk (Read-State))) ''
+    Check 'and roomie can tell the disk is missing' ($null -eq (Get-StateDisk (Read-State))) ''
     # Another disk arriving first takes its number, as can happen at any restart.
     New-VDisk 'shift' 5 | Out-Null
     Mount-VDisk 'second'
@@ -500,7 +500,7 @@ try {
     Check 'state is gone' (-not (Test-Path $StatePath)) ''
     ${function:Copy-Installer} = $copyInstaller
 
-    Step 'B6: a partition hop recorded but never formatted is found on the second disk'
+    Step 'B6: a partition roomie recorded but never formatted is found on the second disk'
     Remove-PartitionAt $b $filler.Offset
     Reset-Run
     $raw = New-Partition -DiskNumber $b -Offset ([int64]$x.Offset + [int64]$x.Size + 1GB) -Size ([int64]2GB)
@@ -524,8 +524,8 @@ try {
     Check 'it is recorded as free space' ($state.TargetKind -eq 'gap' -and $state.InstallerNextToWindows -eq $false) ($state | ConvertTo-Json -Compress)
     Write-Output "  layout: $(Get-Layout $b)"
     $linuxEnd = (@(Storage\Get-Partition -DiskNumber $b) | Measure-Object -Property Offset -Maximum).Maximum
-    $boot = @(Get-HopPartitions) | Where-Object Label -eq $BootLabel
-    $inst = @(Get-HopPartitions) | Where-Object Label -eq $InstallerLabel
+    $boot = @(Get-RoomiePartitions) | Where-Object Label -eq $BootLabel
+    $inst = @(Get-RoomiePartitions) | Where-Object Label -eq $InstallerLabel
     Check 'LINUXBOOT is on the second disk' ($boot.Partition.DiskNumber -eq $b) ''
     Check 'the installer sits straight before it' ([int64]$inst.Partition.Offset + [int64]$inst.Partition.Size -eq [int64]$boot.Partition.Offset) ''
     Invoke-Cleanup
@@ -537,7 +537,7 @@ try {
     Reset-Run
     $mine = New-ProbeVolume $b 2GB $BootLabel
     Add-TestFiles ([string]$mine.DriveLetter) 1 8
-    Check 'not counted as hop''s' (@(Get-HopPartitions | Where-Object { [int64]$_.Partition.Offset -eq [int64]$mine.Offset }).Count -eq 0) ''
+    Check 'not counted as roomie''s' (@(Get-RoomiePartitions | Where-Object { [int64]$_.Partition.Offset -eq [int64]$mine.Offset }).Count -eq 0) ''
     Invoke-Cleanup
     Check 'not removed by a clean-up' ($null -ne (Storage\Get-Partition -DiskNumber $b | Where-Object { [int64]$_.Offset -eq [int64]$mine.Offset })) ''
     Remove-PartitionAt $b $mine.Offset
@@ -547,17 +547,17 @@ try {
     $beforeLinux = Get-Layout $b
     Invoke-Install 'ubuntu' $iso 6 $target ''
     $state = Read-State
-    $inst = @(Get-HopPartitions) | Where-Object Label -eq $InstallerLabel
-    # What a Linux installer leaves: a Linux partition in the space hop set aside.
+    $inst = @(Get-RoomiePartitions) | Where-Object Label -eq $InstallerLabel
+    # What a Linux installer leaves: a Linux partition in the space roomie set aside.
     $linuxPart = New-Partition -DiskNumber $b -Offset ([int64]$inst.Partition.Offset + [int64]$inst.Partition.Size) -Size 5GB -GptType '{0fc63daf-8483-4772-8e79-3d69d8477de4}'
-    Check 'hop sees Linux on the second disk' (Test-LinuxInstalled $state) ''
-    Check 'with no boot loader, hop is unsure' ((Get-InstallStatus) -eq 'unsure') (Get-InstallStatus)
+    Check 'roomie sees Linux on the second disk' (Test-LinuxInstalled $state) ''
+    Check 'with no boot loader, roomie is unsure' ((Get-InstallStatus) -eq 'unsure') (Get-InstallStatus)
     Check 'Linux on this disk is not offered before it has been kept' ($null -eq (Get-OtherSystem)) ''
     Invoke-Cleanup
     Check 'clean-up noticed and only took the installer' ($null -ne (Storage\Get-Partition -DiskNumber $b | Where-Object { [int64]$_.Offset -eq [int64]$linuxPart.Offset })) ''
     # Linux came after the installer, so removing it would have renumbered Linux's partition, which stops GRUB.
-    Check 'the installer stays, because removing it would renumber Linux' (@(Get-HopPartitions | Where-Object Label -eq $InstallerLabel).Count -eq 1) ''
-    Check 'and hop says why' ((@($Sync.CleanupProblems) -join ' ') -like '*renumber*') (@($Sync.CleanupProblems) -join ' / ')
+    Check 'the installer stays, because removing it would renumber Linux' (@(Get-RoomiePartitions | Where-Object Label -eq $InstallerLabel).Count -eq 1) ''
+    Check 'and roomie says why' ((@($Sync.CleanupProblems) -join ' ') -like '*renumber*') (@($Sync.CleanupProblems) -join ' / ')
     Check 'X: never gave anything up, so it keeps its size' ((Storage\Get-Partition -DiskNumber $b | Where-Object { [int64]$_.Offset -eq [int64]$x.Offset }).Size -eq $x.Size) ''
     Check 'the disk is remembered' (@(Get-LinuxDisks) -contains $vdiskB.Guid) (@(Get-LinuxDisks) -join ',')
     $other = Get-OtherSystem
@@ -565,7 +565,7 @@ try {
     Check 'the disk is refused while it has Linux on it' ((Get-DriveBlocker (Get-Disk -Number $b) $null) -like '*already has Linux*') ''
     Remove-OtherSystem (Get-OtherSystem).Selection
     # With no Linux after it now, the installer can go too.
-    foreach ($left in @(Get-HopPartitions)) { Remove-PartitionAt $left.Partition.DiskNumber $left.Partition.Offset }
+    foreach ($left in @(Get-RoomiePartitions)) { Remove-PartitionAt $left.Partition.DiskNumber $left.Partition.Offset }
     Check 'removing it gives the disk back as it was' ((Get-Layout $b) -eq $beforeLinux) "$(Get-Layout $b) vs $beforeLinux"
     Check 'and forgets the disk' (@(Get-LinuxDisks).Count -eq 0) ''
     Check 'data survived' ((Get-TestHash $xLetter) -eq $xHash) ''
@@ -575,7 +575,7 @@ try {
     $beforeCasper = Get-Layout $b
     Invoke-Install 'ubuntu' $iso 6 $target ''
     $state = Read-State
-    $inst = @(Get-HopPartitions) | Where-Object Label -eq $InstallerLabel
+    $inst = @(Get-RoomiePartitions) | Where-Object Label -eq $InstallerLabel
     $menu = Get-Content "$($inst.Letter):\boot\grub\grub.cfg" -Raw
     Check 'the copied menu tells casper not to' ($menu -match '/casper/vmlinuz nopersistent\s+---') $menu
     $state.RestartedAt = (Get-Date).ToString('s')
@@ -588,7 +588,7 @@ try {
     Write-Output "  layout: $(Get-Layout $b)"
     Add-Type -TypeDefinition @'
 using System; using System.IO; using System.Runtime.InteropServices; using Microsoft.Win32.SafeHandles;
-public static class HopProbeRaw {
+public static class RoomieProbeRaw {
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
     public static void Write(int disk, long offset, byte[] data) {
@@ -598,7 +598,7 @@ public static class HopProbeRaw {
     }
 }
 '@
-    # The superblock fields hop reads, at the offsets ext4 has them. QEMU's run showed "writable" at 1144.
+    # The superblock fields roomie reads, at the offsets ext4 has them. QEMU's run showed "writable" at 1144.
     function New-ExtBytes([string]$Label) {
         $bytes = New-Object byte[] 4096
         [BitConverter]::GetBytes([uint32]1000).CopyTo($bytes, 1024)
@@ -607,14 +607,14 @@ public static class HopProbeRaw {
         , $bytes
     }
     # An earlier step's file system may still be here, as old data is on a used disk, where this wouldn't count as empty.
-    [HopProbeRaw]::Write($b, $start, (New-Object byte[] (128KB)))
-    Check 'hop ties an empty one to this setup, as casper leaves when its mkfs fails' ((Get-CasperPartition (Read-State) @(Storage\Get-Partition -DiskNumber $b)).Guid -eq $casper.Guid) ''
-    [HopProbeRaw]::Write($b, $start, (New-ExtBytes 'mydata'))
+    [RoomieProbeRaw]::Write($b, $start, (New-Object byte[] (128KB)))
+    Check 'roomie ties an empty one to this setup, as casper leaves when its mkfs fails' ((Get-CasperPartition (Read-State) @(Storage\Get-Partition -DiskNumber $b)).Guid -eq $casper.Guid) ''
+    [RoomieProbeRaw]::Write($b, $start, (New-ExtBytes 'mydata'))
     Check 'one holding another name is not' ($null -eq (Get-CasperPartition (Read-State) @(Storage\Get-Partition -DiskNumber $b))) ''
     Check 'and counts as Linux, as it always has' (Test-LinuxInstalled (Read-State)) ''
-    [HopProbeRaw]::Write($b, $start, (New-ExtBytes 'writable'))
+    [RoomieProbeRaw]::Write($b, $start, (New-ExtBytes 'writable'))
     Check 'the signature is read from the disk' ((Get-PartitionSignature $casper) -eq 'ext') (Get-PartitionSignature $casper)
-    Check 'hop ties a writable one to this setup' ((Get-CasperPartition (Read-State) @(Storage\Get-Partition -DiskNumber $b)).Guid -eq $casper.Guid) ''
+    Check 'roomie ties a writable one to this setup' ((Get-CasperPartition (Read-State) @(Storage\Get-Partition -DiskNumber $b)).Guid -eq $casper.Guid) ''
     Check 'and does not say Linux is installed' (-not (Test-LinuxInstalled (Read-State))) ''
     Check 'status is still ready' ((Get-InstallStatus) -eq 'ready') (Get-InstallStatus)
     Check 'and it is not offered as another Linux' ($null -eq (Get-OtherSystem)) ''
@@ -625,15 +625,15 @@ public static class HopProbeRaw {
     Check 'undo removes it, and the disk is as it was' ((Get-Layout $b) -eq $beforeCasper) "$(Get-Layout $b) vs $beforeCasper"
     Check 'data survived' ((Get-TestHash $xLetter) -eq $xHash) ''
 
-    Step 'B11: a partition called writable that hop did not cause'
+    Step 'B11: a partition called writable that roomie did not cause'
     Reset-Run
     Invoke-Install 'ubuntu' $iso 6 $target ''
     $state = Read-State
     $last = @(Storage\Get-Partition -DiskNumber $b | Sort-Object { [int64]$_.Offset + [int64]$_.Size })[-1]
     $start = [int64]([math]::Ceiling(([int64]$last.Offset + [int64]$last.Size) / $unit)) * $unit
     $theirs = New-Partition -DiskNumber $b -Offset $start -UseMaximumSize -GptType $LinuxPartitionTypes[0]
-    [HopProbeRaw]::Write($b, $start, (New-ExtBytes 'writable'))
-    # hop never started the installer, so nothing of hop's can have made it.
+    [RoomieProbeRaw]::Write($b, $start, (New-ExtBytes 'writable'))
+    # roomie never started the installer, so nothing of roomie's can have made it.
     Check 'not tied before a restart' ($null -eq (Get-CasperPartition $state @(Storage\Get-Partition -DiskNumber $b))) ''
     Invoke-Cleanup
     Check 'undo leaves it' ($null -ne (Storage\Get-Partition -DiskNumber $b | Where-Object { [int64]$_.Offset -eq $start })) ''
@@ -659,7 +659,7 @@ public static class HopProbeRaw {
     Check 'the file is gone' (-not (Test-Path $RoomPath)) ''
     Write-Output "  what defrag said: $(@($Sync.Log | Where-Object { $_ -like '*moving files*' }) | Select-Object -Last 1)"
     # Files have to be scattered to give defrag something to do, and even then it can finish first.
-    # With a second to run, it either stops at the limit or was quick enough not to reach it. Either way hop moves on.
+    # With a second to run, it either stops at the limit or was quick enough not to reach it. Either way roomie moves on.
     $DefragLimitSeconds = 1
     $took = Measure-Command { Invoke-Defrag $dLetter }
     $DefragLimitSeconds = 90

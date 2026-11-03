@@ -1,8 +1,8 @@
-# Cancelling an install stops its PowerShell command. If that ever comes back looking like success, hop says
-# the system is ready when nothing was installed, as happened on a real PC. These use hop's real engine.
+# Cancelling an install stops its PowerShell command. If that ever comes back looking like success, roomie says
+# the system is ready when nothing was installed, as happened on a real PC. These use roomie's real engine.
 
 BeforeAll {
-    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithHop
+    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithRoomie
     function Stop-After($Target, [int]$Seconds) {
         $stopper = [powershell]::Create().AddScript({ param($t, $s) Start-Sleep $s; $t.Stop() }).AddArgument($Target).AddArgument($Seconds)
         [void]$stopper.BeginInvoke()
@@ -20,9 +20,9 @@ Describe 'Stopping a command' {
     }
     # On a task, because PowerShell takes that exception as a stop of whatever script it reaches, this one included.
     It 'is never mistaken for success by the engine' {
-        $engine = New-Object Hop.Engine
+        $engine = New-Object Roomie.Engine
         try {
-            $invoke = [Hop.Engine].GetMethod('InvokeAsync', [Reflection.BindingFlags]'NonPublic,Instance')
+            $invoke = [Roomie.Engine].GetMethod('InvokeAsync', [Reflection.BindingFlags]'NonPublic,Instance')
             $task = $invoke.Invoke($engine, [object[]]@('Start-Sleep', @{ Seconds = 30 }))
             Start-Sleep 3
             $engine.Stop()
@@ -33,9 +33,9 @@ Describe 'Stopping a command' {
         } finally { $engine.Dispose() }
     }
     It 'leaves a command that finishes alone' {
-        $engine = New-Object Hop.Engine
+        $engine = New-Object Roomie.Engine
         try {
-            $invoke = [Hop.Engine].GetMethod('InvokeAsync', [Reflection.BindingFlags]'NonPublic,Instance')
+            $invoke = [Roomie.Engine].GetMethod('InvokeAsync', [Reflection.BindingFlags]'NonPublic,Instance')
             $task = $invoke.Invoke($engine, [object[]]@('Start-Sleep', @{ Milliseconds = 10 }))
             for ($i = 0; $i -lt 100 -and -not $task.IsCompleted; $i++) { Start-Sleep -Milliseconds 100 }
             $task.IsFaulted | Should -BeFalse

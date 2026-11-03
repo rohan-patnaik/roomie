@@ -2,7 +2,7 @@
 # disk or the firmware is mocked. tests/Probe-VirtualDisks.ps1 runs the same code on real partitions.
 
 BeforeAll {
-    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithHop
+    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithRoomie
     Mock Write-Log { }
     Mock Get-DiskAttachment { 'internal' }
 
@@ -134,7 +134,7 @@ Describe 'Get-DriveBlocker' {
         It 'only warns about RAID, as it does for C:' {
             Get-DriveBlocker (New-TestDisk -Number 0 -Bus 'RAID') (New-TestPartition -Disk 0) | Should -BeNullOrEmpty
         }
-        It 'does not mind another Linux, which hop can offer to remove' {
+        It 'does not mind another Linux, which roomie can offer to remove' {
             Mock Get-LinuxPartitions { New-TestPartition }
             Get-DriveBlocker (New-TestDisk -Number 0) $null | Should -BeNullOrEmpty
         }
@@ -305,7 +305,7 @@ Describe 'Test-System' {
     }
 }
 
-Describe 'Get-HopPartitions on any disk' {
+Describe 'Get-RoomiePartitions on any disk' {
     BeforeEach {
         Mock Get-WindowsPartition { [pscustomobject]@{ DiskNumber = 0 } }
         Mock Get-Disk { New-TestDisk -Number 0; New-TestDisk -Number 1; New-TestDisk -Number 2 -Bus 'USB' }
@@ -316,76 +316,76 @@ Describe 'Get-HopPartitions on any disk' {
         Mock Read-State { }
         Mock Get-VolumeEntries { @() }
     }
-    It 'does not take someone''s own drive for hop''s because of its name' {
+    It 'does not take someone''s own drive for roomie''s because of its name' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'LINUXBOOT'; FileSystemType = 'FAT32' } }
         Mock Get-VolumeEntries { 'Photos', 'taxes.xlsx' }
-        @(Get-HopPartitions).Count | Should -Be 0
+        @(Get-RoomiePartitions).Count | Should -Be 0
     }
     It 'does not take a drive named for the installer with no boot loader on it' {
-        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'HOPINSTALL'; FileSystemType = 'FAT32' } }
+        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32' } }
         Mock Get-VolumeEntries { 'Photos' }
-        @(Get-HopPartitions).Count | Should -Be 0
+        @(Get-RoomiePartitions).Count | Should -Be 0
     }
     It 'knows the installer by its boot loader with no state file' {
-        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'HOPINSTALL'; FileSystemType = 'FAT32' } }
+        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32' } }
         Mock Get-VolumeEntries { 'casper', 'EFI', 'boot' }
-        @(Get-HopPartitions).Partition.DiskNumber | Should -Be @(0, 1)
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(0, 1)
     }
     It 'counts a drive with only what Windows puts on every drive as empty' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'LINUXROOT'; FileSystemType = 'exFAT' } }
         Mock Get-VolumeEntries { 'System Volume Information', '$RECYCLE.BIN' }
-        @(Get-HopPartitions).Partition.DiskNumber | Should -Be @(0, 1)
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(0, 1)
     }
     It 'does not take a drive it cannot look inside' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'LINUXBOOT'; FileSystemType = 'FAT32' } }
         Mock Get-VolumeEntries { throw 'denied' }
-        @(Get-HopPartitions).Count | Should -Be 0
+        @(Get-RoomiePartitions).Count | Should -Be 0
     }
     It 'trusts its own record of a partition, whatever is on it now' {
-        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'HOPINSTALL'; FileSystemType = 'FAT32' } }
+        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32' } }
         Mock Get-VolumeEntries { 'half-copied' }
         Mock Read-State { [pscustomobject]@{ Partitions = @([pscustomobject]@{ Role = 'installer'; Offset = [int64]200GB; Size = [int64]8GB }) } }
-        @(Get-HopPartitions).Partition.DiskNumber | Should -Be @(1)
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(1)
     }
-    It 'finds hop''s partitions on a second disk' {
-        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'HOPINSTALL'; FileSystemType = 'FAT32'; DriveLetter = 'H' } }
-        @(Get-HopPartitions).Partition.DiskNumber | Should -Be @(0, 1)
+    It 'finds roomie''s partitions on a second disk' {
+        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32'; DriveLetter = 'H' } }
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(0, 1)
     }
     It 'takes no notice of a USB drive, which could be from another PC' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'LINUXBOOT'; FileSystemType = 'FAT32' } }
-        @(Get-HopPartitions).Partition.DiskNumber | Should -Not -Contain 2
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Not -Contain 2
     }
     It 'needs the format to match off the Windows disk, so a drive that happens to have the name is safe' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'LINUXBOOT'; FileSystemType = 'NTFS' } }
-        @(Get-HopPartitions).Partition.DiskNumber | Should -Be @(0)
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(0)
     }
     It 'expects exFAT for the Linux placeholder' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'LINUXROOT'; FileSystemType = 'exFAT' } }
-        @(Get-HopPartitions).Partition.DiskNumber | Should -Be @(0, 1)
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(0, 1)
     }
 }
 
 Describe 'Remembering what a drive really has' {
     BeforeAll {
         function New-Row([string]$Id, [int]$UsableGB, [bool]$Estimated) {
-            $row = New-Object Hop.DriveChoice
+            $row = New-Object Roomie.DriveChoice
             $row.Id = $Id; $row.UsableGB = $UsableGB; $row.Estimated = $Estimated
             $row
         }
     }
     It 'replaces the estimate, so two stuck drives stop suggesting each other' {
-        $drives = New-Object 'Collections.Generic.List[Hop.DriveChoice]'
+        $drives = New-Object 'Collections.Generic.List[Roomie.DriveChoice]'
         $drives.Add((New-Row 'a' 300 $true))
         $drives.Add((New-Row 'b' 200 $true))
-        [Hop.DriveChoice]::Remember($drives, (New-Row 'a' 5 $false))
+        [Roomie.DriveChoice]::Remember($drives, (New-Row 'a' 5 $false))
         $drives[0].UsableGB | Should -Be 5
         $drives[0].Estimated | Should -BeFalse
         $drives[1].UsableGB | Should -Be 200
     }
     It 'adds nothing for a drive no longer listed' {
-        $drives = New-Object 'Collections.Generic.List[Hop.DriveChoice]'
+        $drives = New-Object 'Collections.Generic.List[Roomie.DriveChoice]'
         $drives.Add((New-Row 'a' 300 $true))
-        [Hop.DriveChoice]::Remember($drives, (New-Row 'gone' 5 $false))
+        [Roomie.DriveChoice]::Remember($drives, (New-Row 'gone' 5 $false))
         $drives.Count | Should -Be 1
     }
 }
@@ -399,16 +399,16 @@ Describe 'Get-LeftoverList' {
         Mock Get-BcdEntries { }
     }
     It 'says what would be deleted, with its size and drive' {
-        Mock Get-HopPartitions {
-            [pscustomobject]@{ Label = 'HOPINSTALL'; Partition = New-TestPartition -Letter 'H' -Disk 0 -Size ([int64]8GB) }
+        Mock Get-RoomiePartitions {
+            [pscustomobject]@{ Label = 'ROOMIEINST'; Partition = New-TestPartition -Letter 'H' -Disk 0 -Size ([int64]8GB) }
             [pscustomobject]@{ Label = 'LINUXROOT'; Partition = New-TestPartition -Letter '' -Disk 0 -Size ([int64]59GB) }
         }
         $list = @(Get-LeftoverList)
-        $list[0] | Should -BeLike '`*`*HOPINSTALL`*`*, 8 GB, drive H:, on *'
+        $list[0] | Should -BeLike '`*`*ROOMIEINST`*`*, 8 GB, drive H:, on *'
         $list[1] | Should -BeLike '`*`*LINUXROOT`*`*, 59 GB, on *'
     }
     It 'lists what has no name yet, and a startup entry' {
-        Mock Get-HopPartitions { }
+        Mock Get-RoomiePartitions { }
         Mock Get-RecordedPartitions { New-TestPartition -Letter '' -Disk 0 -Size ([int64]8GB) }
         Mock Get-FirmwareEntries { 7 }
         $list = @(Get-LeftoverList)
@@ -416,7 +416,7 @@ Describe 'Get-LeftoverList' {
         $list[1] | Should -BeLike '*startup menu*'
     }
     It 'has nothing to list on a clean PC' {
-        Mock Get-HopPartitions { }
+        Mock Get-RoomiePartitions { }
         @(Get-LeftoverList).Count | Should -Be 0
     }
 }
@@ -460,9 +460,9 @@ Describe 'Get-SpaceOwner' {
     }
     Context 'with no state file' {
         BeforeEach {
-            $found = @([pscustomobject]@{ Label = 'HOPINSTALL'; Partition = [pscustomobject]@{ DiskNumber = 1; Offset = [int64]300GB } })
+            $found = @([pscustomobject]@{ Label = 'ROOMIEINST'; Partition = [pscustomobject]@{ DiskNumber = 1; Offset = [int64]300GB } })
         }
-        It 'is C: when hop''s partitions are on the Windows disk' {
+        It 'is C: when roomie''s partitions are on the Windows disk' {
             (Get-SpaceOwner $null @([pscustomobject]@{ Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]300GB } })).Windows | Should -BeTrue
         }
         It 'is the NTFS volume right before them on another disk' {
@@ -488,7 +488,7 @@ Describe 'Invoke-Cleanup on another drive' {
         Mock Get-RecordedPartitions { }
         Mock Add-LinuxDisk { }
         Mock Remove-PartitionAt { $script:removed += "$DiskNumber/$Offset" }
-        Mock Get-HopPartitions { [pscustomobject]@{ Label = 'HOPINSTALL'; Partition = [pscustomobject]@{ DiskNumber = 4; Offset = [int64]300GB } } }
+        Mock Get-RoomiePartitions { [pscustomobject]@{ Label = 'ROOMIEINST'; Partition = [pscustomobject]@{ DiskNumber = 4; Offset = [int64]300GB } } }
         Mock Get-WindowsPartition { [pscustomobject]@{ DiskNumber = 0; PartitionNumber = 3; Size = [int64]100GB } }
         Mock Get-Disk { New-TestDisk -Number 4 }
         # Its number has shifted since the install: only the offset finds it.
@@ -515,11 +515,11 @@ Describe 'Invoke-Cleanup on another drive' {
     }
     It 'still finishes when the disk has been unplugged' {
         Mock Read-State { [pscustomobject]@{ Partitions = @(); WindowsShrunk = $true; DiskGuid = '{gone}'; TargetKind = 'volume'; TargetOffset = [int64]1GB; OnWindowsDisk = $false } }
-        Mock Get-HopPartitions { }
+        Mock Get-RoomiePartitions { }
         { Invoke-Cleanup } | Should -Not -Throw
         Should -Invoke Resize-Partition -Times 0
     }
-    It 'remembers the disk when Linux stays on it, so hop can offer to remove it later' {
+    It 'remembers the disk when Linux stays on it, so roomie can offer to remove it later' {
         Mock Read-State { [pscustomobject]@{ Partitions = @(); WindowsShrunk = $true; InstallerNextToWindows = $true; DiskGuid = '{disk-4}'; TargetKind = 'volume'; TargetOffset = [int64]1GB; OnWindowsDisk = $false; LoadersBefore = @() } }
         Mock Test-LinuxInstalled { $true }
         Invoke-Cleanup
@@ -572,12 +572,12 @@ Describe 'Get-OtherSystem on another disk' {
         Mock Find-OtherSystem { if ($Disk -eq 1) { [pscustomobject]@{ Name = 'Ubuntu'; OnWindowsDisk = $false } } }
         Mock Get-Disk { New-TestDisk -Number 0; New-TestDisk -Number 1 }
     }
-    It 'leaves alone an ext4 disk that hop did not put there' {
+    It 'leaves alone an ext4 disk that roomie did not put there' {
         Mock Get-LinuxDisks { }
         Get-OtherSystem | Should -BeNullOrEmpty
         Should -Invoke Find-OtherSystem -ParameterFilter { $Disk -eq 1 } -Times 0
     }
-    It 'offers Linux that hop put on another disk' {
+    It 'offers Linux that roomie put on another disk' {
         Mock Get-LinuxDisks { '{disk-1}' }
         (Get-OtherSystem).Name | Should -Be 'Ubuntu'
     }
@@ -605,7 +605,7 @@ Describe 'Test-AlongsideFindsLinux' {
         Mock Get-Disk { New-TestDisk -Number 0; New-TestDisk -Number 1 }
         $plan = [pscustomobject]@{ DiskNumber = 0; FreeStart = [int64]500GB; LinuxGB = 60 }
     }
-    It 'is true when hop''s space is the largest free space anywhere' {
+    It 'is true when roomie''s space is the largest free space anywhere' {
         Mock Get-DiskGaps { if ($Disk.Number -eq 0) { [pscustomobject]@{ Offset = [int64]500GB; Size = [int64]60GB } } }
         Mock Get-Partition { }
         Test-AlongsideFindsLinux $plan | Should -BeTrue
@@ -662,7 +662,7 @@ Describe 'Get-Steps by where Linux goes' {
         $text | Should -BeLike '*EFI System Partition*'
         $text | Should -Not -BeLike '*Device for boot loader*'
     }
-    It 'names hop''s partitions for elementary and Pop!_OS on a second disk, which start from there' {
+    It 'names roomie''s partitions for elementary and Pop!_OS on a second disk, which start from there' {
         $text = Get-Text 'elementary' $second
         $text | Should -BeLike "*$RootLabel*$BootLabel*"
         $text | Should -BeLike '*Fast Boot*'
@@ -749,8 +749,8 @@ Describe 'Get-DownloadFolder' {
     It 'uses the Downloads folder when nothing is named' {
         Get-DownloadFolder | Should -Not -BeLike 'Y:*'
     }
-    It 'uses a hop folder on another drive' {
-        Get-DownloadFolder 'Y' | Should -Be 'Y:\hop'
+    It 'uses a roomie folder on another drive' {
+        Get-DownloadFolder 'Y' | Should -Be 'Y:\roomie'
     }
     It 'keeps the Downloads folder when it is already on that drive' {
         $usual = Get-DownloadFolder
@@ -826,7 +826,7 @@ Describe 'Partitions someone removed by hand' {
         }
         Mock Read-State { $script:Gone }
         Mock Get-WindowsPartition { New-TestPartition -Letter 'C' -Disk 0 }
-        Mock Get-HopPartitions { }
+        Mock Get-RoomiePartitions { }
         Mock Get-FirmwareEntries { @() }
         Mock Get-BcdEntries { }
         Mock Get-Partition { New-TestPartition -Letter 'C' -Disk 0 }

@@ -5,12 +5,12 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>
     /// Says what is on a partition by reading its first bytes. To Windows every Linux file
-    /// system and a locked BitLocker drive look the same (unreadable), and hop must never
-    /// mistake one for the other. Called from the engine scripts as [Hop.DiskProbe].
+    /// system and a locked BitLocker drive look the same (unreadable), and roomie must never
+    /// mistake one for the other. Called from the engine scripts as [Roomie.DiskProbe].
     /// </summary>
     public static class DiskProbe
     {

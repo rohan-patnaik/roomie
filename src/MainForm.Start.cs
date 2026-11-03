@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     sealed partial class MainForm
     {
@@ -93,7 +93,7 @@ namespace Hop
         void ShowLeftover()
         {
             string text = "Clean up deletes these, and everything on them, to start fresh. Windows and your other files stay.";
-            if (startup.StateDiskMissing) text = "It was using a drive that isn't connected now. If you unplugged it, plug it back in and open hop again. Otherwise, clean up deletes these to start fresh.";
+            if (startup.StateDiskMissing) text = "It was using a drive that isn't connected now. If you unplugged it, plug it back in and open roomie again. Otherwise, clean up deletes these to start fresh.";
             var items = startup.Leftovers ?? new string[0];
             if (items.Length > 0) steps.Set(items, null);
             Arrange(new[] { new[] { Run.Gray("An earlier attempt"), Run.Black("left something behind.") } }, text, Secondary, items.Length > 0 ? steps : null, 24);
@@ -103,7 +103,7 @@ namespace Hop
         /// <summary>Runs the clean-up, then shows a result or goes back to choosing.</summary>
         async Task CleanupAsync(bool installerOnly, Action afterwards)
         {
-            BeginWork(new[] { new[] { Run.Gray("Cleaning up"), Run.Black("hop's changes") } }, "Starting…");
+            BeginWork(new[] { new[] { Run.Gray("Cleaning up"), Run.Black("roomie's changes") } }, "Starting…");
             try
             {
                 await engine.CleanupAsync(installerOnly);
@@ -123,7 +123,7 @@ namespace Hop
             catch (Exception ex)
             {
                 EndWork();
-                ShowBlocked("hop's changes are removed. " + Describe(ex));
+                ShowBlocked("roomie's changes are removed. " + Describe(ex));
                 return;
             }
             EndWork();

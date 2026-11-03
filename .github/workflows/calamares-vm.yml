@@ -1,7 +1,7 @@
 name: Calamares VM
 
-# Installs Debian and CachyOS next to a stand-in Windows with their real Calamares, on a disk laid out by hop's rules, in
-# QEMU with OVMF. Then removes HOPINSTALL as Windows would and starts again. Runs on a push to a probe/calamares branch, or by
+# Installs Debian and CachyOS next to a stand-in Windows with their real Calamares, on a disk laid out by roomie's rules, in
+# QEMU with OVMF. Then removes ROOMIEINST as Windows would and starts again. Runs on a push to a probe/calamares branch, or by
 # hand. Green proves nothing by itself: read report.txt and look at the screens. See docs/TESTING.md.
 on:
   push:
@@ -44,7 +44,7 @@ jobs:
           curl -fL --retry 3 -o /mnt/cvm/linux.iso "$url"
           echo "$sha  /mnt/cvm/linux.iso" | sha256sum -c - | tee /mnt/cvm/out/iso-checksum.txt
 
-      - name: Lay out the disk as hop does
+      - name: Lay out the disk as roomie does
         run: sudo python3 tools/vm/calamares/calamaresvm.py prepare --distro ${{ matrix.distro }} --iso /mnt/cvm/linux.iso --esp-mb ${{ matrix.esp }}
 
       - name: Install with Calamares and restart
@@ -55,7 +55,7 @@ jobs:
         if: always()
         run: sudo python3 tools/vm/calamares/calamaresvm.py check --stage installed
 
-      - name: Remove HOPINSTALL as Windows would, then start again
+      - name: Remove ROOMIEINST as Windows would, then start again
         if: always() && steps.install.outcome == 'success'
         run: |
           sudo python3 tools/vm/calamares/calamaresvm.py renumber

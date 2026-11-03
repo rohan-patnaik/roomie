@@ -6,10 +6,10 @@ sudo apt-get install -y -qq --no-install-recommends qemu-system-x86 qemu-utils o
 # Ubuntu's profile only lets swtpm keep its state in a few places.
 sudo apparmor_parser -R /etc/apparmor.d/usr.bin.swtpm 2>/dev/null || true
 sudo chmod 666 /dev/kvm
-sudo mkdir -p /mnt/hopvm/files /mnt/hopvm/out
-sudo chown -R "$(id -u):$(id -g)" /mnt/hopvm
+sudo mkdir -p /mnt/roomievm/files /mnt/roomievm/out
+sudo chown -R "$(id -u):$(id -g)" /mnt/roomievm
 sudo chmod 755 /mnt
-cp "$(dirname "$0")/agent.ps1" "$(dirname "$0")/live-report.sh" /mnt/hopvm/files/
+cp "$(dirname "$0")/agent.ps1" "$(dirname "$0")/live-report.sh" /mnt/roomievm/files/
 ls -la /dev/kvm
 df -h / /mnt
 nproc

@@ -1,9 +1,9 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>Base for owner-drawn controls: double buffered on a white background.</summary>
     abstract class DrawnControl : Control

@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.2.0 to publish hop.exe and its checksum as a GitHub release.
+# Push a tag like v0.2.0 to publish roomie.exe and its checksum as a GitHub release.
 on:
   push:
     tags: ['v*']
@@ -25,10 +25,10 @@ jobs:
       - name: Checksum
         shell: powershell
         run: |
-          $hash = (Get-FileHash bin/Release/hop.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -Path bin/Release/hop.exe.sha256 -Value "$hash  hop.exe`n" -Encoding ASCII -NoNewline
+          $hash = (Get-FileHash bin/Release/roomie.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -Path bin/Release/roomie.exe.sha256 -Value "$hash  roomie.exe`n" -Encoding ASCII -NoNewline
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$env:GITHUB_REF_NAME" bin/Release/hop.exe bin/Release/hop.exe.sha256 --generate-notes
+        run: gh release create "$env:GITHUB_REF_NAME" bin/Release/roomie.exe bin/Release/roomie.exe.sha256 LICENSE --generate-notes

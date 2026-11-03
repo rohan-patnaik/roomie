@@ -1,5 +1,5 @@
 # --- Make room ------------------------------------------------------------
-# A drive can only shrink down to the last file Windows can't move, however much is free. hop
+# A drive can only shrink down to the last file Windows can't move, however much is free. roomie
 # clears what usually sits there, restarts, moves what's left, and puts it all back once
 # Linux has its space. What it changed is saved first, so a crash can't leave it that way.
 #
@@ -9,8 +9,8 @@
 
 $RoomPath = Join-Path $StateDir 'make-room.json'
 $RunOnceKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce'   # builds before the tasks used this
-$ResumeTaskName = 'hop resume'
-$RestoreTaskName = 'hop restore settings'
+$ResumeTaskName = 'roomie resume'
+$RestoreTaskName = 'roomie restore settings'
 $RestoreArgument = '--restore-room'
 $PagingKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
 # Windows reports less than what's fitted, because the graphics and firmware keep some: an 8 GB PC can say under 6.
@@ -20,7 +20,7 @@ $DefragTries = 4
 $DefragRetrySeconds = 30
 $DefragCancelled = 1223
 $RoomWaitForSignInHours = 24
-$RoomRestoreTries = 8   # the task tries every 15 minutes, and each time hop opens or closes
+$RoomRestoreTries = 8   # the task tries every 15 minutes, and each time roomie opens or closes
 
 # Windows logs the file that limits a shrink whenever it works out the limit, so ask and read it.
 function Get-ShrinkBlocker($Partition) {
@@ -69,7 +69,7 @@ function Save-RoomState($State) {
 }
 
 # 'continue' after the restart, 'restore' if something stopped before finishing, or nothing.
-# Only the log knew otherwise. Shown once, the next time hop checks before an install.
+# Only the log knew otherwise. Shown once, the next time roomie checks before an install.
 function Get-RoomGaveUpWarning {
     $file = "$RoomPath.gave-up"
     if (-not (Test-Path -LiteralPath $file)) { return }
@@ -78,12 +78,12 @@ function Get-RoomGaveUpWarning {
     "**Make room couldn't turn $what back on.** Turn it on again in Windows' settings. Your files aren't affected."
 }
 
-# What a person needs to hear about Make room as hop opens, or nothing. A damaged record can't be acted on, so the task
-# that would keep reopening hop for it goes now, and the record stays until they've read this.
+# What a person needs to hear about Make room as roomie opens, or nothing. A damaged record can't be acted on, so the task
+# that would keep reopening roomie for it goes now, and the record stays until they've read this.
 function Get-RoomNotice {
     if (Test-RoomFileDamaged) {
         Unregister-ResumeTask
-        return "hop can't read what Make room turned off. Check that hibernation and the paging file are how you want them in Windows' settings."
+        return "roomie can't read what Make room turned off. Check that hibernation and the paging file are how you want them in Windows' settings."
     }
     $file = "$RoomPath.gave-up"
     if (Test-Path -LiteralPath $file) {
@@ -172,7 +172,7 @@ function Test-EnoughMemoryWithoutPaging {
     (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory -ge $MinMemoryWithoutPaging
 }
 
-# The task that opens hop waits for the account running it. Someone who gave an administrator's
+# The task that opens roomie waits for the account running it. Someone who gave an administrator's
 # password is signed in as themselves, so it never fires for them.
 function Test-OpensAgainByItself {
     $signedIn = Get-SignedInUser
@@ -191,8 +191,8 @@ function Get-MakeRoomSteps([string]$Drive) {
     $steps = @(if ($isWindows) { "On drive $room turns off **hibernation** and clears the **change journal**." } else { "On drive $room clears the **change journal**." })
     if ($pagingOff) { $steps += "On drive $room turns off the **paging file**." }
     $byItself = Test-OpensAgainByItself
-    $steps += if ($restart -and -not $byItself) { 'Restarts this PC. Open hop again within 20 minutes, and it moves what''s left out of the way.' } elseif ($restart) { 'Restarts this PC, opens again, and moves what''s left out of the way.' } else { 'Moves files out of the way, which can take 15 minutes or more.' }
-    $steps += 'Turns everything back on once Linux has its space, or when you close hop.'
+    $steps += if ($restart -and -not $byItself) { 'Restarts this PC. Open roomie again within 20 minutes, and it moves what''s left out of the way.' } elseif ($restart) { 'Restarts this PC, opens again, and moves what''s left out of the way.' } else { 'Moves files out of the way, which can take 15 minutes or more.' }
+    $steps += 'Turns everything back on once Linux has its space, or when you close roomie.'
     $note = if ($restart) { 'Save your work first. Your files aren''t touched.' } else { 'Your files aren''t touched, and this PC doesn''t restart.' }
     $notes = @($note)
     if (-not $pagingOff -and $isWindows) { $notes += 'This PC has too little memory to turn off the paging file safely. If that''s what is in the way, this won''t free much.' }
@@ -204,11 +204,11 @@ function Start-MakeRoom([string]$Drive) {
     # An earlier run on another drive saved its settings in the same file. They go back first, so
     # none are lost and what's saved next is what's really there.
     if (Test-RoomFileDamaged) {
-        throw "hop can't read what an earlier Make room turned off, and starting again would lose it. Check hibernation and the paging file are how you want them in Windows' settings, delete $RoomPath and try again."
+        throw "roomie can't read what an earlier Make room turned off, and starting again would lose it. Check hibernation and the paging file are how you want them in Windows' settings, delete $RoomPath and try again."
     }
     if (Read-RoomState) {
         Restore-RoomSettings
-        if (Test-Path -LiteralPath $RoomPath) { throw "hop couldn't turn back on what an earlier Make room turned off, and starting again would lose it. Restart this PC and try again." }
+        if (Test-Path -LiteralPath $RoomPath) { throw "roomie couldn't turn back on what an earlier Make room turned off, and starting again would lose it. Restart this PC and try again." }
     }
     $room = Get-RoomDrive $Drive
     $isWindows = $room -eq $env:SystemDrive
@@ -243,7 +243,7 @@ function Start-MakeRoom([string]$Drive) {
     }
 }
 
-# Windows asks every window before it restarts. RoomRestarting tells hop's that this restart is its
+# Windows asks every window before it restarts. RoomRestarting tells roomie's that this restart is its
 # own, and to let it go. Something else can still stop the restart, so the window can ask again.
 function Request-RoomRestart {
     $Sync.RoomRestarting = $true
@@ -258,14 +258,14 @@ function Request-RoomRestart {
 }
 
 # Two tasks, because a prompt at sign-in with No already chosen is a bad way to finish, and someone may
-# never come back to hop at all. One opens hop when this user signs in, elevated and without asking. The
-# other puts the settings back by itself if hop hasn't, from a while after Windows starts: see Program.cs.
+# never come back to roomie at all. One opens roomie when this user signs in, elevated and without asking. The
+# other puts the settings back by itself if roomie hasn't, from a while after Windows starts: see Program.cs.
 # Both run a copy no ordinary process can replace, with fixed arguments, or they'd be a way around UAC.
 # If they can't be made this throws, because restarting without them could strand the settings.
 function Register-RunAfterRestart {
     $exe = Get-RestartCopy
     $state = Read-RoomState
-    $earlier = @($state.CopyFolder, [Hop.RestartCopy]::OwnFolder()) | Where-Object { $_ -and $_ -ne (Split-Path $exe -Parent) } | Select-Object -Unique
+    $earlier = @($state.CopyFolder, [Roomie.RestartCopy]::OwnFolder()) | Where-Object { $_ -and $_ -ne (Split-Path $exe -Parent) } | Select-Object -Unique
     if ($state) {
         $state | Add-Member -NotePropertyName CopyFolder -NotePropertyValue (Split-Path $exe -Parent) -Force
         Save-RoomState $state
@@ -274,15 +274,15 @@ function Register-RunAfterRestart {
     foreach ($name in @($ResumeTaskName, $RestoreTaskName)) {
         if (-not (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue)) { throw "Windows didn't keep the task called $name." }
     }
-    Remove-ItemProperty -Path $RunOnceKey -Name 'hop' -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path $RunOnceKey -Name 'roomie' -ErrorAction SilentlyContinue
     # Nothing starts these any more: one from asking to restart before, and the one running, if it's a copy.
     foreach ($folder in @($earlier)) { Remove-RestartCopy $folder }
 }
 
-# Always a new one. The one hop may be running from can already be set to go as Windows next starts,
+# Always a new one. The one roomie may be running from can already be set to go as Windows next starts,
 # which would leave the tasks pointing at nothing, just when they're needed.
 function Get-RestartCopy {
-    [Hop.RestartCopy]::Create($ProgramData)
+    [Roomie.RestartCopy]::Create($ProgramData)
 }
 
 function Set-RoomTasks([string]$Exe) {
@@ -292,7 +292,7 @@ function Set-RoomTasks([string]$Exe) {
         -Action (New-ScheduledTaskAction -Execute $Exe) `
         -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) `
         -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest) | Out-Null
-    # While hop is open it leaves things alone, so it keeps trying until hop has gone.
+    # While roomie is open it leaves things alone, so it keeps trying until roomie has gone.
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $trigger.Delay = 'PT20M'
     $trigger.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 15)).Repetition
@@ -306,10 +306,10 @@ function Remove-RoomTask([string]$Name) {
     try { Unregister-ScheduledTask -TaskName $Name -Confirm:$false -ErrorAction SilentlyContinue } catch { Write-Log "Could not remove the task $Name`: $($_.Exception.Message)" }
 }
 
-# Once hop has opened again. The other task stays until the settings are back.
+# Once roomie has opened again. The other task stays until the settings are back.
 function Unregister-ResumeTask {
     Remove-RoomTask $ResumeTaskName
-    Remove-ItemProperty -Path $RunOnceKey -Name 'hop' -ErrorAction SilentlyContinue
+    Remove-ItemProperty -Path $RunOnceKey -Name 'roomie' -ErrorAction SilentlyContinue
 }
 
 function Unregister-RunAfterRestart {
@@ -318,15 +318,15 @@ function Unregister-RunAfterRestart {
     Remove-RestartCopy (Read-RoomState).CopyFolder
 }
 
-# Only the folder hop made and wrote down, and never through a link someone has put there. Program.cs
-# deals with the one hop is running from, because a running file can't be deleted.
+# Only the folder roomie made and wrote down, and never through a link someone has put there. Program.cs
+# deals with the one roomie is running from, because a running file can't be deleted.
 function Remove-RestartCopy([string]$Folder) {
     if (-not $Folder) { return }
-    if ($Folder -eq [Hop.RestartCopy]::OwnFolder()) {
-        try { [Hop.RestartCopy]::RemoveAtNextStart($Folder) } catch { Write-Log "Could not set $Folder to go at the next start: $($_.Exception.Message)" }
+    if ($Folder -eq [Roomie.RestartCopy]::OwnFolder()) {
+        try { [Roomie.RestartCopy]::RemoveAtNextStart($Folder) } catch { Write-Log "Could not set $Folder to go at the next start: $($_.Exception.Message)" }
         return
     }
-    if ((Split-Path $Folder -Parent) -ne $ProgramData -or -not (Split-Path $Folder -Leaf).StartsWith([Hop.RestartCopy]::FolderPrefix)) { return }
+    if ((Split-Path $Folder -Parent) -ne $ProgramData -or -not (Split-Path $Folder -Leaf).StartsWith([Roomie.RestartCopy]::FolderPrefix)) { return }
     if (-not (Test-Path -LiteralPath $Folder)) { return }
     try {
         if ((Get-Item -LiteralPath $Folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { return }
@@ -334,16 +334,16 @@ function Remove-RestartCopy([string]$Folder) {
     } catch { Write-Log "Could not remove $Folder`: $($_.Exception.Message)" }
 }
 
-# What the second task runs, when hop isn't open. Afterwards there's nothing left for it to do.
+# What the second task runs, when roomie isn't open. Afterwards there's nothing left for it to do.
 function Restore-RoomFromTask {
     # Someone who walked away during the restart hasn't given up on it. Nothing can need these settings
-    # at the sign-in screen, so they get a day to come back before hop's work is undone.
+    # at the sign-in screen, so they get a day to come back before roomie's work is undone.
     $state = Read-RoomState
     if ($state.Phase -eq 'restarting' -and -not (Get-SignedInUser)) {
         $saved = [datetime]::MinValue
         if ([datetime]::TryParse([string]$state.Saved, [ref]$saved) -and ((Get-Date) - $saved).TotalHours -lt $RoomWaitForSignInHours) { return }
     }
-    Write-Log 'Putting back what Make room changed, because hop did not.'
+    Write-Log 'Putting back what Make room changed, because roomie did not.'
     Restore-RoomSettings
     # The file still being there means they aren't all back, so this has to run again.
     if (Test-Path -LiteralPath $RoomPath) {
@@ -356,7 +356,7 @@ function Restore-RoomFromTask {
 
 # After the restart: the paging file has gone, so move what can be moved. Says 'done', or 'failed'
 # when it couldn't, for example because that drive has been unplugged. That can't be allowed to stop
-# hop opening every time from now on, so the settings go back and hop carries on without the room.
+# roomie opening every time from now on, so the settings go back and roomie carries on without the room.
 function Complete-MakeRoom {
     Unregister-ResumeTask
     $state = Read-RoomState
@@ -386,8 +386,8 @@ function Start-DefragRun([string]$Room, [int]$Seconds = $DefragLimitSeconds) {
 
 function Invoke-Defrag([string]$Drive) {
     $room = Get-RoomDrive $Drive
-    Set-Status 'This can take several minutes. Whatever hop moves still counts, even if it stops early.'
-    # All the tries share one limit: closing hop is refused meanwhile, and the safety net can't run.
+    Set-Status 'This can take several minutes. Whatever roomie moves still counts, even if it stops early.'
+    # All the tries share one limit: closing roomie is refused meanwhile, and the safety net can't run.
     $deadline = (Get-Date).AddSeconds($DefragLimitSeconds)
     $cancelled = 0
     $code = $null
@@ -440,7 +440,7 @@ function Test-MovableFile([string]$File) {
 
 # defrag can leave one of these near the end of a drive, $Mft::$BITMAP most of all. Moves whichever
 # Windows names, until it names something else. Says whether any moved. A failure here costs nothing:
-# NTFS turns down a move it won't make, and hop carries on with the room it has.
+# NTFS turns down a move it won't make, and roomie carries on with the room it has.
 function Move-SystemFiles([string]$Room, $Partition, [datetime]$Deadline = [datetime]::MaxValue) {
     $moved = @{}
     $volume = Get-VolumeOf $Partition
@@ -453,7 +453,7 @@ function Move-SystemFiles([string]$Room, $Partition, [datetime]$Deadline = [date
         # Not Split-Path, which reads $Mft::$BITMAP as a drive.
         Set-Status "Moving $($file.Substring($file.LastIndexOf('\') + 1)) out of the way..."
         $seconds = [int][math]::Max([double]1, [math]::Min([double]600, [double]($Deadline - (Get-Date)).TotalSeconds))
-        try { $clusters = [Hop.NtfsMove]::MoveDown($Room, $file, $above, $seconds) } catch {
+        try { $clusters = [Roomie.NtfsMove]::MoveDown($Room, $file, $above, $seconds) } catch {
             Write-Log "Could not move $file`: $($_.Exception.Message)"
             break
         }
@@ -475,7 +475,7 @@ function Clear-RestorePoints([string]$Drive) {
 
 # Puts back whatever Make room changed. One failure must not stop the rest. The file and the safety
 # net only go once it's all back, in that order, so being stopped part way loses nothing. What didn't
-# go back is tried again by the task or the next time hop opens, a limited number of times, since
+# go back is tried again by the task or the next time roomie opens, a limited number of times, since
 # something like a full disk mustn't keep this going for ever.
 function Restore-RoomSettings {
     $Sync.RoomRestarting = $false
@@ -498,8 +498,8 @@ function Restore-RoomSettings {
     if ($failed.Count) {
         $tries = [int]$state.RestoreTries + 1
         if ($tries -lt $RoomRestoreTries) {
-            Write-Log "Could not turn $($failed -join ' and ') back on. hop will try again ($tries of $RoomRestoreTries)."
-            # Not 'restarting', or the next time hop opens it would carry on with Make room. Only what's left gets tried again.
+            Write-Log "Could not turn $($failed -join ' and ') back on. roomie will try again ($tries of $RoomRestoreTries)."
+            # Not 'restarting', or the next time roomie opens it would carry on with Make room. Only what's left gets tried again.
             $state.Phase = 'restore'
             $state.Hibernation = $failed -contains 'hibernation'
             $state.PagingOff = $failed -contains 'the paging file'

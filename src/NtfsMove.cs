@@ -5,12 +5,12 @@ using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace Hop
+namespace Roomie
 {
     /// <summary>
     /// Moves an NTFS system stream to free clusters with FSCTL_MOVE_FILE, the call defragmenters use.
     /// defrag /X can leave one like $Mft::$BITMAP near the end of a drive, where it stops Windows
-    /// shrinking it, though Microsoft lists it as movable. Called from the engine scripts as [Hop.NtfsMove].
+    /// shrinking it, though Microsoft lists it as movable. Called from the engine scripts as [Roomie.NtfsMove].
     /// </summary>
     public static class NtfsMove
     {

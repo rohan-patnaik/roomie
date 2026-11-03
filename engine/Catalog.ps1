@@ -1,7 +1,7 @@
 # --- Catalog ------------------------------------------------------------
-# Strategy 'prepared': hop creates the boot + root partitions, for
+# Strategy 'prepared': roomie creates the boot + root partitions, for
 #   installers whose easy mode can't use free space (elementary, Pop!_OS).
-# Strategy 'freespace': hop leaves unallocated space and the
+# Strategy 'freespace': roomie leaves unallocated space and the
 #   installer's "alongside Windows" option uses it (Ubuntu, Mint).
 
 function New-Entry([string]$Id, [string]$Name, [string]$Note, [string]$Source, [string]$Color, [string]$Logo, [hashtable]$More) {
@@ -29,9 +29,9 @@ function Get-CasperBoot {
 
 # Ubiquity, started from the disk it's installing to, says it can't make partitions there, and shows no way to install
 # alongside Windows. See docs/TESTING.md. Its steps stay in the catalog for when a route has been seen to the end.
-# hop's own partition gets round that: its manual screen can still use an existing one. So those seen to the end, by id, use
+# roomie's own partition gets round that: its manual screen can still use an existing one. So those seen to the end, by id, use
 # Strategy 'prepared' and these steps. {ROOTMB} is that partition's size in the MB it shows. Its loader goes on the existing
-# EFI partition by itself, and hop's 1 GB LINUXBOOT is left alone. A second disk hasn't been seen to the end, so it's refused.
+# EFI partition by itself, and roomie's 1 GB LINUXBOOT is left alone. A second disk hasn't been seen to the end, so it's refused.
 $UbiquityProven = @('mint-cinnamon', 'mint-mate', 'mint-xfce', 'zorin')
 
 function Get-UbiquityRoute([string]$Id, [string]$Name) {
@@ -40,7 +40,7 @@ function Get-UbiquityRoute([string]$Id, [string]$Name) {
         Strategy = 'prepared'; Mode = 'Something else'
         Steps = @(
             'Pick your language and keyboard, then click **Continue** until **Installation type**.'
-            "It says you can't create, delete or resize partitions on this disk. That's expected: hop has already made the partition, from the {GB} GB it set aside."
+            "It says you can't create, delete or resize partitions on this disk. That's expected: roomie has already made the partition, from the {GB} GB it set aside."
             'In the list, click the {ROOTMB} MB partition, then **Change...**.'
             'Set **Use as** to **Ext4 journaling file system**, tick **Format the partition**, set **Mount point** to **/** and click **OK**.'
             'Leave **Device for boot loader installation** as it is, and click **Install Now**. It uses the existing EFI partition by itself.'
@@ -51,16 +51,16 @@ function Get-UbiquityRoute([string]$Id, [string]$Name) {
 }
 
 # Calamares's systems, by id, seen installing next to Windows with these steps and starting afterwards. See docs/TESTING.md.
-# A user who followed them got GRUB's rescue prompt. The test got the same once HOPINSTALL was removed and Windows renumbered
-# the partitions after it, which hop's Undo no longer does. Replacing Windows is separate, and is offered where it was seen working.
+# A user who followed them got GRUB's rescue prompt. The test got the same once ROOMIEINST was removed and Windows renumbered
+# the partitions after it, which roomie's Undo no longer does. Replacing Windows is separate, and is offered where it was seen working.
 $CalamaresProven = @('debian', 'cachyos')
 
 function Get-CalamaresRefusal([string]$Name) {
-    "hop can't install $Name next to Windows yet, because it hasn't seen it start afterwards. Pick another system$(if ($Name -eq 'Debian') { ', or replace Windows with it' })."
+    "roomie can't install $Name next to Windows yet, because it hasn't seen it start afterwards. Pick another system$(if ($Name -eq 'Debian') { ', or replace Windows with it' })."
 }
 
 function Get-UbiquityRefusal([string]$Name) {
-    "hop can't install $Name next to Windows or on a second disk yet. Its installer won't make a partition on the disk it starts from, and hop hasn't got it to finish another way."
+    "roomie can't install $Name next to Windows or on a second disk yet. Its installer won't make a partition on the disk it starts from, and roomie hasn't got it to finish another way."
 }
 
 # Official Ubuntu flavours of 26.04 LTS, all published with SHA256SUMS on ubuntu.com.
@@ -114,11 +114,11 @@ $OmarchyRootImage = 'arch\x86_64\omarchy-root.img.zst'   # what 4.5's installer 
 function Get-OmarchyBoot {
     # One command each, run in this order, and the rest skipped if one fails. GRUB escapes quotes inside quotes, so no shell.
     $commands = @(
-        'mkdir -p /run/hop'
-        'mount --bind /run/archiso/bootmnt/arch /run/hop'
+        'mkdir -p /run/roomie'
+        'mount --bind /run/archiso/bootmnt/arch /run/roomie'
         'umount -l /run/archiso/bootmnt'
         'mkdir -p /run/archiso/bootmnt/arch'
-        'mount --bind /run/hop /run/archiso/bootmnt/arch')
+        'mount --bind /run/roomie /run/archiso/bootmnt/arch')
     $release = (@($commands | ForEach-Object { "`"systemd.run=$_`"" }) -join ' ') + ' systemd.run_success_action=none systemd.run_failure_action=none systemd.unit=multi-user.target systemd.wants=kernel-command-line.service'
     @{
         Live = 'arch/x86_64/airootfs.sfs'; LiveFiles = 'arch\x86_64\*'; GrubDir = 'boot/grub'; BootConfigs = @('boot/grub/grub.cfg')
@@ -145,17 +145,17 @@ function Get-FullDiskBoot([string]$Family) {
 # SecureBootOff: its boot loader or kernel isn't signed, as in Pop!_OS 24.04's ISO, so it can't start with Secure Boot on.
 # Live: a file its ISO must have, for systems that aren't Ubuntu-style. Empty means casper, which Read-Iso checks for.
 # LiveFiles: what goes on a second, exFAT partition because it's too big for FAT32, as a path pattern on the ISO.
-# UntriedFile: a file that means this ISO installs in a way hop hasn't tried. See Read-Iso. FullDisk and SecondDisk can have
+# UntriedFile: a file that means this ISO installs in a way roomie hasn't tried. See Read-Iso. FullDisk and SecondDisk can have
 #   their own, for an ISO tried next to Windows but not there. See Assert-IsoTriedThere.
 # NoBitLocker: its installer refuses a disk with BitLocker on it, even paused. See Assert-NoBitLocker.
 # MinGB: the least its installer accepts, if that's more than $MinLinuxGB.
 # Notes: anything more to say under its Steps.
 # BootConfigs and BootEdits: which copied boot files to change, and how (regex = replacement). The first
-#   edit is the one hop can't do without. See Update-BootConfig.
+#   edit is the one roomie can't do without. See Update-BootConfig.
 # GrubDir: where its menu is, when GRUB should find the installer partition by label and not /.disk/info.
 # EspShell: the ISO's EFI Shell, for a boot loader that can't leave its own partition. See Get-EspShellScript.
 # EspLinuxMB: what its installer adds to the EFI partition, if it doesn't notice running out. Anaconda uses 21 MB, and archinstall's GRUB 16 MB.
-# Steps: the words to show when the usual choices don't fit its installer. {GB} is the size hop set aside.
+# Steps: the words to show when the usual choices don't fit its installer. {GB} is the size roomie set aside.
 # SecondDisk: its Steps and Notes for a disk Windows isn't on, which replace the usual ones. Only for a system really seen
 #   installing on a second disk and then starting from it: see docs/TESTING.md. {DISK} names the disk. Without this, a system
 #   with its own Steps is refused there. EspLinuxMB here replaces the usual one, for a system that makes its own EFI partition there.
@@ -184,22 +184,22 @@ function Get-Catalog {
         'At **Partitions**, choose **Manual partitioning** and click **Next**. If it lists several drives, pick the one with the {GB} GB of free space.'
         'Click the {GB} GB of **Free Space**, then **Create**. Set **File System** to **ext4** and **Mount Point** to **/**, then click **OK**.'
         'Click {ESP} Then click **Edit**, leave **Content** on **Keep** so it isn''t formatted, set **Mount Point** to **/boot/efi** and click **OK**.'
-        'Click **Next**. It says **EFI system partition configured incorrectly**, because it asks for a bigger one. Click **OK** and carry on: hop checked there is room, and its boot loader needs only a few MB.')
+        'Click **Next**. It says **EFI system partition configured incorrectly**, because it asks for a bigger one. Click **OK** and carry on: roomie checked there is room, and its boot loader needs only a few MB.')
     $CalamaresDont = "Don't choose **Erase disk**. The installer is running from this drive."
-    # Removing hop's installer partition renumbers the ones after it, and CachyOS's GRUB finds its files by number. hop's Undo leaves it.
+    # Removing roomie's installer partition renumbers the ones after it, and CachyOS's GRUB finds its files by number. roomie's Undo leaves it.
     $CalamaresNotes = @("Afterwards this PC starts {NAME}'s GRUB first. Its menu lists **Windows Boot Manager**, and Windows stays in your PC's boot menu too. The installer also replaces the fallback loader **\EFI\Boot\bootx64.efi** on Windows' EFI partition. Windows' own files there aren't touched.")
     $AnacondaSteps = @(
         'On the welcome screen, choose **Not Now**.'
         'Open the install app from the dock, then pick your language.'
-        "Select the drive with the {GB} GB hop set aside and choose **Share disk with other operating systems**."
-        'If it warns that **/boot/efi** is smaller than recommended, carry on: hop has checked there is room.'
+        "Select the drive with the {GB} GB roomie set aside and choose **Share disk with other operating systems**."
+        'If it warns that **/boot/efi** is smaller than recommended, carry on: roomie has checked there is room.'
         "Don't choose **Use entire disk**. The installer is running from this drive.")
     # With only that drive chosen, Anaconda makes a new EFI partition and /boot there, and fills that drive's largest free space.
     $AnacondaSecondDisk = @(
         'On the welcome screen, choose **Not Now**.'
         'Open the install app from the dock, then pick your language.'
         "Select only **{DISK}**, not the disk Windows is on, and choose **Share disk with other operating systems**."
-        'It makes its own EFI partition on that drive and uses its largest free space, which can be more than the {GB} GB hop set aside.'
+        'It makes its own EFI partition on that drive and uses its largest free space, which can be more than the {GB} GB roomie set aside.'
         "Don't choose **Use entire disk**. The installer is running from this drive.")
     @(
         New-Entry 'elementary' 'elementary OS' 'Mac-like' 'elementary.io' '#3689E6' 'elementary' ((Get-CasperBoot) + @{
@@ -246,7 +246,7 @@ function Get-Catalog {
             Steps = @('In the CachyOS Hello window, click **Launch installer**, then pick your language and keyboard.', 'On the **Bootloader** screen, choose **GRUB**.') + $CalamaresSteps + @(
                 'On **Desktop**, choose one, such as **Plasma Desktop**. It starts on **No Desktop**, which has none.'
                 'Fill in your name and password, check the **Summary** lists only the new **ext4** partition and **/boot/efi**, then click **Install** and **Install Now**.', $CalamaresDont)
-            Notes = @(($CalamaresNotes -replace '\{NAME\}', 'CachyOS') + " Don't delete hop's installer partition yourself: CachyOS's GRUB finds itself by partition number, which Windows changes when a partition before it goes.") })
+            Notes = @(($CalamaresNotes -replace '\{NAME\}', 'CachyOS') + " Don't delete roomie's installer partition yourself: CachyOS's GRUB finds itself by partition number, which Windows changes when a partition before it goes.") })
         New-Entry 'arch' 'Arch Linux' 'Do it yourself' 'geo.mirror.pkgbuild.com' '#1793D1' 'arch' ((Get-ArchisoBoot @('loader/entries/*.conf')) + @{
             Kind = 'arch'; SecureBootOff = $true; EspShell = 'shellx64.efi'; EspLinuxMB = 20; Manual = 'Manual Partitioning'; ManualExtra = $EspExtra
             FullDisk = (Get-FullDiskBoot 'archiso') + @{ IsoGB = 2; Steps = @(
@@ -293,7 +293,7 @@ function Get-Catalog {
                 'Under **Select installation mode**, choose **Full disk install**, where the cursor starts.'
                 'At **Confirm overwriting**, choose **Yes, install**. To install without encryption, press **Ctrl+C** first.'
                 'When it has finished, choose **Reboot Now**.') }
-            # It always makes its own EFI partition, in the largest free space on the disk it's given, which isn't always hop's.
+            # It always makes its own EFI partition, in the largest free space on the disk it's given, which isn't always roomie's.
             # Seen with 4.0.6 only.
             SecondDisk = @{
                 UntriedFile = $OmarchyRootImage
@@ -302,7 +302,7 @@ function Get-Catalog {
                     'Make your account. Your password also unlocks the disk if Omarchy encrypts it. Name, email and hostname can be left empty.'
                     'Under **Select install disk**, press Down to reach **{DISK}**, then Return. **Don''t choose the disk Windows is on.**'
                     "Under **Select installation mode**, press Down to reach **Free space install (alongside existing data)**, then Return. **Don't choose Full disk install**, where the cursor starts: it erases that disk."
-                    'It should say **Install Omarchy in the** and at least {GB} GB **of free space**. It uses the largest free space on the disk, which can be more than hop set aside. Check it says **Confirm installing on** that disk, then choose **Yes, install**. To install without encryption, press **Ctrl+C** first.'
+                    'It should say **Install Omarchy in the** and at least {GB} GB **of free space**. It uses the largest free space on the disk, which can be more than roomie set aside. Check it says **Confirm installing on** that disk, then choose **Yes, install**. To install without encryption, press **Ctrl+C** first.'
                     'When it has finished, choose **Reboot Now**.')
                 Notes = @("Afterwards this PC starts Omarchy, from that disk. To get to Windows, use your PC's boot menu.")
             } })
@@ -323,7 +323,7 @@ function Get-Catalog {
     )
 }
 
-# Someone's own copy of a system hop knows, for those that don't start the way Ubuntu's do. Named as its project
+# Someone's own copy of a system roomie knows, for those that don't start the way Ubuntu's do. Named as its project
 # names it. If the name is wrong, Read-Iso finds out before the disk changes.
 function Get-KnownIso([string]$IsoPath) {
     switch -Regex ([IO.Path]::GetFileName($IsoPath)) {

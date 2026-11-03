@@ -1,12 +1,12 @@
 # Unit tests for the engine, run by CI on Windows PowerShell 5.1 (Pester 5).
 # Everything that touches the disk, the firmware or the network is mocked: these must be
-# safe to run on any PC. Build first, because they load hop.exe for its C# types.
+# safe to run on any PC. Build first, because they load roomie.exe for its C# types.
 #
 #   dotnet build -c Release
 #   Invoke-Pester tests
 
 BeforeAll {
-    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithHop
+    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithRoomie
     Mock Write-Log { }
     Mock Get-DiskAttachment { 'internal' }
 }
@@ -165,12 +165,12 @@ Describe 'Resolve-Download' {
         $download.Sha256 | Should -Be $hash
         Should -Invoke Get-WebText -ParameterFilter { $Url -eq 'https://iso.omarchy.org/omarchy-4.5.0-rc3-x86.iso.sha256' }
     }
-    It 'refuses Omarchy <file>, which hop has not seen install' -ForEach @(
+    It 'refuses Omarchy <file>, which roomie has not seen install' -ForEach @(
         @{ file = 'omarchy-4.5.0-x86.iso'; version = '4.5.0' }, @{ file = 'omarchy-4.5.0-rc2-x86.iso'; version = '4.5.0-rc2' }
         @{ file = 'omarchy-4.5.0-rc30-x86.iso'; version = '4.5.0-rc30' }, @{ file = 'omarchy-4.6.0.iso'; version = '4.6.0' }
     ) {
         Mock Get-WebText { "<a href=`"https://iso.omarchy.org/$file`">ISO</a>" }
-        { Resolve-Download (Get-Catalog | Where-Object Id -eq 'omarchy') } | Should -Throw "*version $version, and hop has only tried 4.0 and 4.5.0-rc3."
+        { Resolve-Download (Get-Catalog | Where-Object Id -eq 'omarchy') } | Should -Throw "*version $version, and roomie has only tried 4.0 and 4.5.0-rc3."
         Should -Invoke Get-WebText -Times 0 -ParameterFilter { $Url -like '*.sha256' }
     }
     It 'takes the dated Arch ISO, whose name is the same on every mirror' {
@@ -421,7 +421,7 @@ A volume shrink analysis was initiated on volume Windows (C:).
         Should -Invoke Invoke-Defrag -Times 1
         (Read-RoomState).Phase | Should -Be 'ready'
     }
-    It 'puts everything back and lets hop open when the drive has gone by the restart' {
+    It 'puts everything back and lets roomie open when the drive has gone by the restart' {
         Start-MakeRoom
         Mock Invoke-Defrag { throw 'No MSFT_Partition objects found with property DriveLetter equal to E.' }
         Complete-MakeRoom | Should -Be 'failed'
@@ -472,11 +472,11 @@ A volume shrink analysis was initiated on volume Windows (C:).
 
 Describe 'Get-InstallStatus' {
     BeforeAll {
-        $installer = [pscustomobject]@{ Partition = $null; Label = 'HOPINSTALL'; Letter = 'H' }
+        $installer = [pscustomobject]@{ Partition = $null; Label = 'ROOMIEINST'; Letter = 'H' }
     }
     BeforeEach {
         Mock Read-State { $null }
-        Mock Get-HopPartitions { }
+        Mock Get-RoomiePartitions { }
         Mock Get-FirmwareEntries { }
         Mock Get-BcdEntries { }
         Mock Test-LinuxInstalled { $false }
@@ -487,29 +487,29 @@ Describe 'Get-InstallStatus' {
     }
     It 'is ready once the copy has finished, even with no startup entry' {
         Mock Read-State { [pscustomobject]@{ Copied = $true; BootNumber = $null } }
-        Mock Get-HopPartitions { $installer }
+        Mock Get-RoomiePartitions { $installer }
         Get-InstallStatus | Should -Be 'ready'
     }
     It 'keeps a setup made by an older build ready' {
         Mock Read-State { [pscustomobject]@{ BootNumber = 5 } }
-        Mock Get-HopPartitions { [pscustomobject]@{ Partition = $null; Label = 'LINUXHOP'; Letter = 'H' } }
+        Mock Get-RoomiePartitions { [pscustomobject]@{ Partition = $null; Label = 'LINUXROOMIE'; Letter = 'H' } }
         Get-InstallStatus | Should -Be 'ready'
     }
     It 'gets the drive letter back instead of calling it a failed attempt' {
         Mock Read-State { [pscustomobject]@{ Copied = $true } }
-        Mock Get-HopPartitions { [pscustomobject]@{ Partition = $null; Label = 'HOPINSTALL'; Letter = $null } }
+        Mock Get-RoomiePartitions { [pscustomobject]@{ Partition = $null; Label = 'ROOMIEINST'; Letter = $null } }
         Mock Get-DriveLetter { 'H' }
         Get-InstallStatus | Should -Be 'ready'
     }
     It 'is installed when a new Linux boot loader appeared' {
         Mock Read-State { [pscustomobject]@{ Copied = $true } }
-        Mock Get-HopPartitions { $installer }
+        Mock Get-RoomiePartitions { $installer }
         Mock Test-NewLinuxLoader { $true }
         Get-InstallStatus | Should -Be 'installed'
     }
     It 'is leftover when the copy never finished' {
         Mock Read-State { [pscustomobject]@{ Copied = $false; BootNumber = $null } }
-        Mock Get-HopPartitions { $installer }
+        Mock Get-RoomiePartitions { $installer }
         Get-InstallStatus | Should -Be 'leftover'
     }
     It 'is leftover when only a startup entry remains' {
@@ -559,7 +559,7 @@ Describe 'Get-CasperPartition' {
             @(
                 [pscustomobject]@{ DiskNumber = 0; Offset = [int64]2048 * $sector; Size = [int64]204800 * $sector; GptType = $EspType; Guid = '{esp}'; PartitionNumber = 1 }
                 [pscustomobject]@{ DiskNumber = 0; Offset = [int64]206848 * $sector; Size = [int64]2097152 * $sector; GptType = $BasicDataType; Guid = '{c}'; PartitionNumber = 2 }
-                [pscustomobject]@{ DiskNumber = 0; Offset = [int64]2304000 * $sector; Size = [int64]14680064 * $sector; GptType = $BasicDataType; Guid = '{hop}'; PartitionNumber = 3 }
+                [pscustomobject]@{ DiskNumber = 0; Offset = [int64]2304000 * $sector; Size = [int64]14680064 * $sector; GptType = $BasicDataType; Guid = '{roomie}'; PartitionNumber = 3 }
                 [pscustomobject]@{ DiskNumber = 0; Offset = [int64]16986112 * $sector; Size = [int64]150784000 * $sector; GptType = $LinuxPartitionTypes[0]; Guid = '{casper}'; PartitionNumber = 4 }
             )
         }
@@ -588,7 +588,7 @@ Describe 'Get-CasperPartition' {
     It 'is not fooled by <why>' -ForEach @(
         @{ why = 'a state file from before the restart'; state = { $s = New-State; $s.RestartedAt = $null; $s }; disk = { New-Disk } }
         @{ why = 'a setup that did not record what was there'; state = { [pscustomobject]@{ RestartedAt = 'x'; Partitions = (New-State).Partitions } }; disk = { New-Disk } }
-        @{ why = 'a partition that was there before hop'; state = { $s = New-State; $s.LinuxBefore = @('{casper}'); $s }; disk = { New-Disk } }
+        @{ why = 'a partition that was there before roomie'; state = { $s = New-State; $s.LinuxBefore = @('{casper}'); $s }; disk = { New-Disk } }
         @{ why = 'a partition before the installer'; state = { $s = New-State; $s.Partitions[0].Offset = [int64]166000000 * 512; $s }; disk = { New-Disk } }
         @{ why = 'a partition of another type'; state = { New-State }; disk = { $d = New-Disk; $d[3].GptType = $BasicDataType; $d } }
         @{ why = 'a partition not where casper starts one'; state = { New-State }; disk = { $d = New-Disk; $d[3].Offset = [int64]16984064 * 512; $d } }
@@ -604,7 +604,7 @@ Describe 'Get-CasperPartition' {
         Mock Get-WindowsPartition { [pscustomobject]@{ DiskNumber = 1 } }
         Get-CasperPartition (New-State) (New-Disk) | Should -BeNullOrEmpty
     }
-    It 'does not make hop say Linux is installed' {
+    It 'does not make roomie say Linux is installed' {
         Mock Get-Partition { New-Disk }
         Mock Get-LinuxPartitions { (New-Disk)[3] }
         Test-LinuxInstalled (New-State) | Should -BeFalse
@@ -645,12 +645,12 @@ Describe 'Test-CasperContents' {
         }
     }
     It 'reads the name of an ext file system, and only of one' {
-        [Hop.DiskProbe]::ExtLabel((New-ExtHead 'writable')) | Should -BeExactly 'writable'
-        [Hop.DiskProbe]::ExtLabel((New-Object byte[] (128KB))) | Should -BeNullOrEmpty
+        [Roomie.DiskProbe]::ExtLabel((New-ExtHead 'writable')) | Should -BeExactly 'writable'
+        [Roomie.DiskProbe]::ExtLabel((New-Object byte[] (128KB))) | Should -BeNullOrEmpty
     }
     It 'knows an empty partition from one with anything on it' {
-        [Hop.DiskProbe]::IsBlank((New-Object byte[] (128KB))) | Should -BeTrue
-        [Hop.DiskProbe]::IsBlank((New-ExtHead 'writable')) | Should -BeFalse
+        [Roomie.DiskProbe]::IsBlank((New-Object byte[] (128KB))) | Should -BeTrue
+        [Roomie.DiskProbe]::IsBlank((New-ExtHead 'writable')) | Should -BeFalse
     }
 }
 
@@ -736,17 +736,17 @@ Describe 'Boot config' {
     It 'points Omarchy at its second partition and frees its disk, the same however often it runs' {
         $omarchy = Get-CatalogEntry 'omarchy'
         $text = Get-EditedBootConfig $omarchy 'linux /arch/boot/x86_64/vmlinuz-linux-t2 archisobasedir=arch archisosearchuuid=2026-10-19-22-18-53-00 quiet splash'
-        $text | Should -BeLike "linux /arch/boot/x86_64/vmlinuz-linux-t2 archisobasedir=arch archisolabel=$LiveLabel `"systemd.run=mkdir -p /run/hop`" *systemd.unit=multi-user.target* quiet splash"
+        $text | Should -BeLike "linux /arch/boot/x86_64/vmlinuz-linux-t2 archisobasedir=arch archisolabel=$LiveLabel `"systemd.run=mkdir -p /run/roomie`" *systemd.unit=multi-user.target* quiet splash"
         Get-EditedBootConfig $omarchy $text | Should -BeExactly $text
     }
     It 'lets go of Omarchy''s disk, then puts back the folder 4.5''s installer reads its image from' {
         $text = Get-Edited 'omarchy' 'linux /k archisobasedir=arch archisosearchuuid=2026-11-02-03-43-50-00 copytoram=n quiet'
         @([regex]::Matches($text, '"systemd\.run=([^"]+)"') | ForEach-Object { $_.Groups[1].Value }) | Should -Be @(
-            'mkdir -p /run/hop'
-            'mount --bind /run/archiso/bootmnt/arch /run/hop'
+            'mkdir -p /run/roomie'
+            'mount --bind /run/archiso/bootmnt/arch /run/roomie'
             'umount -l /run/archiso/bootmnt'
             'mkdir -p /run/archiso/bootmnt/arch'
-            'mount --bind /run/hop /run/archiso/bootmnt/arch')
+            'mount --bind /run/roomie /run/archiso/bootmnt/arch')
         # GRUB escapes a quote inside quotes, so the kernel would pass on \' and a shell would get it wrong. That's why there's none.
         $text | Should -Not -Match "'"
         $text | Should -Not -Match '[$%\\]'
@@ -827,7 +827,7 @@ Describe 'Copy-EspLoader' {
     BeforeEach {
         $root = Join-Path $TestDrive ([guid]::NewGuid())
         $source = "$root\EFI\BOOT"
-        $folder = "$root\esp\EFI\hop"
+        $folder = "$root\esp\EFI\roomie"
         New-Item -ItemType Directory -Path $source | Out-Null
         Set-Content "$source\BOOTx64.EFI" 'shim'
         Set-Content "$source\grubx64.efi" 'grub'
@@ -875,19 +875,19 @@ Describe 'Read-Iso' {
     BeforeEach {
         $isoRoot = Join-Path $TestDrive ([guid]::NewGuid())
         New-Item -ItemType Directory -Path $isoRoot | Out-Null
-        New-PSDrive -Name HOPISO -PSProvider FileSystem -Root $isoRoot -Scope Global | Out-Null
-        Mock Mount-Iso { 'HOPISO' }
+        New-PSDrive -Name ROOMIEISO -PSProvider FileSystem -Root $isoRoot -Scope Global | Out-Null
+        Mock Mount-Iso { 'ROOMIEISO' }
         Mock Get-SecureBootProblem { }
         Mock Set-Status { }
     }
-    AfterEach { Remove-PSDrive -Name HOPISO -Scope Global }
+    AfterEach { Remove-PSDrive -Name ROOMIEISO -Scope Global }
     It 'still wants casper and /.disk/info for a chosen ISO' {
         New-IsoFiles @{ 'EFI\BOOT\BOOTX64.EFI' = 'x'; 'LiveOS\squashfs.img' = 'x' }
         { Read-Iso 'a.iso' (Get-Distro 'custom' 'a.iso') } | Should -Throw '*Ubuntu-style*'
     }
     It 'accepts Fedora, whose ISO has neither' {
         New-IsoFiles @{ 'EFI\BOOT\BOOTX64.EFI' = 'x'; 'LiveOS\squashfs.img' = 'x'; 'boot\grub2\grub.cfg' = 'linux ($root)/boot/x root=live:CDLABEL=a'; 'boot\x' = 'x' }
-        (Read-Iso 'a.iso' (Get-Catalog | Where-Object Id -eq 'fedora')).Letter | Should -Be 'HOPISO'
+        (Read-Iso 'a.iso' (Get-Catalog | Where-Object Id -eq 'fedora')).Letter | Should -Be 'ROOMIEISO'
     }
     It 'refuses the wrong file for the system picked' {
         New-IsoFiles @{ 'EFI\BOOT\BOOTX64.EFI' = 'x'; 'boot\grub2\grub.cfg' = 'root=live:CDLABEL=a' }
@@ -925,16 +925,16 @@ Describe 'Read-Iso' {
             Get-LiveGB 6129025167 | Should -Be 7
             Get-LiveGB 0 | Should -Be 0
         }
-        It 'refuses 4.5 for replacing Windows and for a second disk, which hop has only tried with 4.0' {
+        It 'refuses 4.5 for replacing Windows and for a second disk, which roomie has only tried with 4.0' {
             New-IsoFiles @{ 'arch\x86_64\omarchy-root.img.zst' = 'x' }
-            $iso = [pscustomobject]@{ Letter = 'HOPISO' }
-            { Assert-IsoTriedThere $omarchy $iso -FullDisk } | Should -Throw "hop hasn't tried replacing Windows with this version of Omarchy*Nothing has been changed*next to Windows."
-            { Assert-IsoTriedThere $omarchy $iso -SecondDisk } | Should -Throw "hop hasn't tried this version of Omarchy on a second disk*Nothing has been changed*disk Windows is on."
+            $iso = [pscustomobject]@{ Letter = 'ROOMIEISO' }
+            { Assert-IsoTriedThere $omarchy $iso -FullDisk } | Should -Throw "roomie hasn't tried replacing Windows with this version of Omarchy*Nothing has been changed*next to Windows."
+            { Assert-IsoTriedThere $omarchy $iso -SecondDisk } | Should -Throw "roomie hasn't tried this version of Omarchy on a second disk*Nothing has been changed*disk Windows is on."
             { Assert-IsoTriedThere $omarchy $iso } | Should -Not -Throw
         }
         It 'still lets 4.0 replace Windows and go on a second disk' {
             New-IsoFiles @{ 'arch\x86_64\airootfs.sfs' = 'x' }
-            $iso = [pscustomobject]@{ Letter = 'HOPISO' }
+            $iso = [pscustomobject]@{ Letter = 'ROOMIEISO' }
             { Assert-IsoTriedThere $omarchy $iso -FullDisk } | Should -Not -Throw
             { Assert-IsoTriedThere $omarchy $iso -SecondDisk } | Should -Not -Throw
         }
@@ -945,7 +945,7 @@ Describe 'Read-Iso' {
         $iso.LiveGB | Should -Be 0
         $iso.Bytes | Should -BeGreaterThan 0
     }
-    It 'refuses a release that starts in a way hop cannot edit, before the disk changes' {
+    It 'refuses a release that starts in a way roomie cannot edit, before the disk changes' {
         New-IsoFiles @{ 'EFI\BOOT\BOOTX64.EFI' = 'x'; 'arch\x86_64\airootfs.sfs' = 'x'; 'boot\grub\grub.cfg' = 'linux /k archisodevice=/dev/x' }
         { Read-Iso 'a.iso' (Get-Catalog | Where-Object Id -eq 'cachyos') } | Should -Throw "*doesn't know yet*Nothing has been changed*"
     }
@@ -955,7 +955,7 @@ Describe 'The window''s figure for the installer' {
     It 'matches Read-Iso for an ISO of <gb> GB' -ForEach @(
         @{ gb = 1; expected = 4 }, @{ gb = 3.5; expected = 4 }, @{ gb = 6; expected = 7 }, @{ gb = 6.5; expected = 7 }, @{ gb = 12; expected = 13 }
     ) {
-        [Hop.Engine]::InstallerGBFor([int64]($gb * 1GB)) | Should -Be $expected
+        [Roomie.Engine]::InstallerGBFor([int64]($gb * 1GB)) | Should -Be $expected
         [int][math]::Max([double]4, [math]::Ceiling(([int64]($gb * 1GB) + 512MB) / 1GB)) | Should -Be $expected
     }
 }
@@ -1043,7 +1043,7 @@ Describe 'Get-RecordedPartitions' {
 
 Describe 'Firmware' {
     It 'can tell how this PC started' {
-        [Hop.Firmware]::IsUefi() | Should -BeOfType [bool]
+        [Roomie.Firmware]::IsUefi() | Should -BeOfType [bool]
     }
 }
 
@@ -1132,35 +1132,35 @@ Describe 'Invoke-Cleanup' {
         Mock Use-Esp { }
         Mock Get-RecordedPartitions { }
         Mock Remove-PartitionAt { $script:removed += $Offset }
-        Mock Get-HopPartitions {
+        Mock Get-RoomiePartitions {
             [pscustomobject]@{ Label = 'LINUXBOOT'; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]100GB } }
-            [pscustomobject]@{ Label = 'HOPINSTALL'; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]160GB } }
+            [pscustomobject]@{ Label = 'ROOMIEINST'; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]160GB } }
         }
         Mock Get-WindowsPartition { [pscustomobject]@{ DiskNumber = 0; PartitionNumber = 3; Size = [int64]100GB } }
         Mock Get-SupportedSize { [pscustomobject]@{ SizeMax = [int64]100GB } }
     }
     It 'removes the second installer partition too, with Linux staying or not' {
-        Mock Get-HopPartitions {
-            [pscustomobject]@{ Label = 'HOPINSTALL'; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]160GB } }
+        Mock Get-RoomiePartitions {
+            [pscustomobject]@{ Label = 'ROOMIEINST'; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]160GB } }
             [pscustomobject]@{ Label = $LiveLabel; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]164GB } }
         }
         Mock Test-LinuxInstalled { $true }
         Invoke-Cleanup
         $script:removed | Should -Be @([int64]160GB, [int64]164GB)
     }
-    It 'removes every partition hop made when Linux is not installed' {
+    It 'removes every partition roomie made when Linux is not installed' {
         Mock Test-LinuxInstalled { $false }
         Invoke-Cleanup
         $script:removed | Should -Be @([int64]100GB, [int64]160GB)
     }
-    It 'gives space back to C: when hop shrank it' {
+    It 'gives space back to C: when roomie shrank it' {
         Mock Test-LinuxInstalled { $false }
         Mock Get-SupportedSize { [pscustomobject]@{ SizeMax = [int64]160GB } }
         Mock Resize-Partition { }
         Invoke-Cleanup
         Should -Invoke Resize-Partition -Times 1
     }
-    It 'leaves free space alone when hop never shrank C:' {
+    It 'leaves free space alone when roomie never shrank C:' {
         Mock Test-LinuxInstalled { $false }
         Mock Read-State { [pscustomobject]@{ Partitions = @(); WindowsShrunk = $false } }
         Mock Get-SupportedSize { [pscustomobject]@{ SizeMax = [int64]160GB } }
@@ -1288,7 +1288,7 @@ Describe 'Removing one Linux when another shares Windows'' EFI partition' {
         @($found.Entries).Number | Should -Be @(3)
         Should -Invoke Use-Esp -Times 0
     }
-    It 'keeps them when a disk hop put Linux on is not connected' {
+    It 'keeps them when a disk roomie put Linux on is not connected' {
         Mock Get-Disk { [pscustomobject]@{ Number = 0; Guid = '{disk-0}' } }
         Mock Get-LinuxDisks { '{disk-gone}' }
         Mock Get-BootEntries { New-PondEntry }
@@ -1426,7 +1426,7 @@ Describe 'Turning off Secure Boot' {
     }
     It 'says what to do, and where to look' {
         $steps = Get-SecureBootSteps
-        $steps.Steps -join ' ' | Should -BeLike '*Restart to BIOS*Disabled*Look here*Save and exit*Open hop*'
+        $steps.Steps -join ' ' | Should -BeLike '*Restart to BIOS*Disabled*Look here*Save and exit*Open roomie*'
         $steps.Notes | Should -Be @('Save your work first. Nothing on your disk changes.')
     }
     It 'warns about BitLocker only when it is on' {
@@ -1527,7 +1527,7 @@ Describe 'What says Linux is installed' {
     BeforeEach {
         $state = [pscustomobject]@{ Copied = $true; BootNumber = 7; LoadersBefore = @('\EFI\old\shimx64.efi'); LinuxBefore = @(); DiskNumber = 0 }
         Mock Read-State { $state }
-        Mock Get-HopPartitions { [pscustomobject]@{ Label = $InstallerLabels[0]; Letter = 'H'; Partition = [pscustomobject]@{} } }
+        Mock Get-RoomiePartitions { [pscustomobject]@{ Label = $InstallerLabels[0]; Letter = 'H'; Partition = [pscustomobject]@{} } }
         Mock Get-FirmwareEntries { @() }
         Mock Test-Path { $true } -ParameterFilter { $LiteralPath -like 'H:*' }
         Mock Get-StateDisk { 0 }
@@ -1553,7 +1553,7 @@ Describe 'Clean up saying what it could not do' {
         $Sync.CleanupProblems = $null
         Mock Read-State { $null }
         Mock Unregister-RunAfterRestart { }
-        Mock Get-HopPartitions { }
+        Mock Get-RoomiePartitions { }
         Mock Get-BcdEntries { }
         Mock Get-FirmwareEntries { @() }
         Mock Use-Esp { throw 'blocked' }
@@ -1598,7 +1598,7 @@ Describe 'Rolling back a partition over old data' {
     }
 }
 
-Describe 'Your own copy of a system hop knows' {
+Describe 'Your own copy of a system roomie knows' {
     It 'starts <file> as <id>' -ForEach @(
         @{ file = 'omarchy-4.0.6.iso'; id = 'omarchy' }, @{ file = 'archlinux-2026.10.01-x86_64.iso'; id = 'arch' }, @{ file = 'cachyos-desktop-linux-260809.iso'; id = 'cachyos' },
         @{ file = 'Fedora-Workstation-Live-44.iso'; id = 'fedora' }, @{ file = 'debian-live-13.7.0-amd64-gnome.iso'; id = 'debian' }
@@ -1612,7 +1612,7 @@ Describe 'Naming the EFI partition the way installers show it' {
     It 'gives its size and FAT32, and warns off the installer partition' {
         Mock Get-WindowsEsp { [pscustomobject]@{ Size = [int64]200MB } }
         $words = Get-EspWords ([pscustomobject]@{ Partitions = @([pscustomobject]@{ Role = 'installer'; Size = [int64]4GB }) })
-        $words | Should -BeLike '*200 MiB FAT32*Windows Boot Manager*Not the 4 GB*HOPINSTALL*'
+        $words | Should -BeLike '*200 MiB FAT32*Windows Boot Manager*Not the 4 GB*ROOMIEINST*'
     }
     It 'still says something useful when the size is unknown' {
         Mock Get-WindowsEsp { throw 'no' }
@@ -1673,7 +1673,7 @@ Describe 'Steps with no install behind them' {
 
 Describe 'Putting the startup order back' {
     BeforeEach { Mock Move-InstallerInOrder { $true } }
-    It 'does nothing unless hop moved it' {
+    It 'does nothing unless roomie moved it' {
         Restore-InstallerOrder ([pscustomobject]@{ BootNumber = 7 })
         Should -Invoke Move-InstallerInOrder -Times 0
     }
@@ -1875,7 +1875,7 @@ Describe 'Assert-EspRoom' {
     BeforeEach {
         $source = Join-Path $TestDrive 'source'
         New-Item -ItemType Directory -Path $source -Force | Out-Null
-        Set-Content -LiteralPath (Join-Path $source 'BOOTX64.EFI') -Value 'hop'
+        Set-Content -LiteralPath (Join-Path $source 'BOOTX64.EFI') -Value 'roomie'
         $root = [IO.Path]::GetPathRoot("$TestDrive")
     }
     It 'is happy when the boot loader fits, whatever the system' {
@@ -1922,9 +1922,9 @@ Describe 'Get-OtherInstallers' {
         $found[0].Usb | Should -BeTrue
         $found[0].Name | Should -Be 'drive E:'
     }
-    It 'ignores hop''s own installer and mounted ISOs' {
+    It 'ignores roomie''s own installer and mounted ISOs' {
         Mock Get-Volume {
-            [pscustomobject]@{ DriveType = 'Fixed'; FileSystemLabel = 'HOPINSTALL'; Path = $usbStick; DriveLetter = 'H' }
+            [pscustomobject]@{ DriveType = 'Fixed'; FileSystemLabel = 'ROOMIEINST'; Path = $usbStick; DriveLetter = 'H' }
             [pscustomobject]@{ DriveType = 'CD-ROM'; FileSystemLabel = 'Ubuntu'; Path = $usbStick; DriveLetter = 'F' }
         }
         @(Get-OtherInstallers).Count | Should -Be 0
@@ -2027,7 +2027,7 @@ Describe 'Get-ReturnedHelp' {
 }
 
 Describe 'Get-Steps' {
-    It 'names the partitions hop made for a prepared system' {
+    It 'names the partitions roomie made for a prepared system' {
         $steps = (Get-Steps (Get-Catalog | Where-Object Id -eq 'elementary') 60).Steps -join ' '
         $steps | Should -BeLike "*$RootLabel*"
         $steps | Should -BeLike "*$BootLabel*"
@@ -2077,7 +2077,7 @@ Describe 'Get-Steps' {
         $steps = (Get-Steps (Get-Catalog | Where-Object Id -eq 'cachyos') 60).Steps -join ' '
         $steps | Should -BeLike '*Partitions*Desktop*Plasma Desktop*No Desktop*Install Now*'
     }
-    It 'warns against removing hop''s partition by hand under CachyOS, whose GRUB finds itself by number' {
+    It 'warns against removing roomie''s partition by hand under CachyOS, whose GRUB finds itself by number' {
         ((Get-Steps (Get-Catalog | Where-Object Id -eq 'cachyos') 60).Notes -join ' ') | Should -BeLike '*installer partition*partition number*'
     }
 }
@@ -2110,7 +2110,7 @@ Describe 'Assert-NoBitLocker' {
         Mock Read-PartitionHead { throw 'no' }
         { Assert-NoBitLocker $omarchy '' } | Should -Throw "*couldn't check*"
     }
-    It 'doesn''t look for other systems, for which hop pauses it' {
+    It 'doesn''t look for other systems, for which roomie pauses it' {
         Mock Read-PartitionHead { New-Head '-FVE-FS-' }
         { Assert-NoBitLocker (Get-Catalog | Where-Object Id -eq 'arch') '' } | Should -Not -Throw
         Should -Invoke Read-PartitionHead -Times 0
@@ -2137,7 +2137,7 @@ Describe 'Systems whose installer can''t use free space on its own disk' {
             { Assert-SystemFitsDrive $distro 'gap:{disk-1}:1048576' } | Should -Throw '*next to Windows or on a second disk*'
         }
     }
-    It 'offers one seen to the end on the disk Windows is on, through hop''s own partition' {
+    It 'offers one seen to the end on the disk Windows is on, through roomie''s own partition' {
         foreach ($id in $UbiquityProven) {
             $distro = Get-Catalog | Where-Object Id -eq $id
             $distro.Refused | Should -BeNullOrEmpty
@@ -2151,7 +2151,7 @@ Describe 'Systems whose installer can''t use free space on its own disk' {
         Mock Get-WindowsPartition { [pscustomobject]@{ DiskNumber = 0 } }
         Mock Resolve-Target { [pscustomobject]@{ Partition = [pscustomobject]@{ DiskNumber = 1 } } }
         foreach ($id in $UbiquityProven) {
-            { Assert-SystemFitsDrive (Get-Catalog | Where-Object Id -eq $id) 'gap:{disk-1}:1048576' } | Should -Throw "hop hasn't got * to finish on a second disk yet*"
+            { Assert-SystemFitsDrive (Get-Catalog | Where-Object Id -eq $id) 'gap:{disk-1}:1048576' } | Should -Throw "roomie hasn't got * to finish on a second disk yet*"
         }
     }
     It 'gives the steps in the installer''s words, with the size it shows, and says what starts next' {
@@ -2169,7 +2169,7 @@ Describe 'Systems whose installer can''t use free space on its own disk' {
         (Get-Catalog | Where-Object Id -eq 'zorin').FullDisk | Should -Not -BeNullOrEmpty
     }
     It 'tells the window, and refuses nothing else' {
-        $engine = New-Object Hop.Engine
+        $engine = New-Object Roomie.Engine
         try {
             (@($engine.GetCatalog() | Where-Object Refused | ForEach-Object { $_.Id } | Sort-Object) -join ',') | Should -Be (@(@($ubiquity | Where-Object { $_ -notin $UbiquityProven }) + @('cachyos', 'debian' | Where-Object { $_ -notin $CalamaresProven }) | Sort-Object) -join ',')
             @($engine.GetCatalog() | Where-Object WindowsDiskOnly | ForEach-Object { $_.Id } | Sort-Object) | Should -Be @(@('cachyos', 'debian') + $UbiquityProven | Sort-Object)
@@ -2223,7 +2223,7 @@ Describe 'Omarchy''s steps' {
         ($steps.Steps -join ' ') | Should -BeLike '*language if it asks*keyboard*timezone*Yes*Select install disk*'
         ($steps.Notes -join ' ') | Should -BeLike '*limine-scan*'
     }
-    It 'on a second disk, names it, warns off the Windows disk and says the space may be more than hop''s' {
+    It 'on a second disk, names it, warns off the Windows disk and says the space may be more than roomie''s' {
         $steps = Get-Steps (Get-Catalog | Where-Object Id -eq 'omarchy') 60 ([pscustomobject]@{ OnWindowsDisk = $false; DiskName = 'WD Blue'; DiskGB = 1000 })
         ($steps.Steps -join ' ') | Should -BeLike '*Select install disk*WD Blue (1000 GB)*disk Windows is on*Free space install*at least 60 GB*largest free space*Reboot Now*'
         ($steps.Steps -join ' ') | Should -Not -BeLike '*{DISK}*'
@@ -2288,30 +2288,30 @@ Describe 'DiskProbe' {
         @{ name = 'swap'; offset = 4086; text = 'SWAPSPACE2' }
         @{ name = 'bitlocker'; offset = 3; text = '-FVE-FS-' }
     ) {
-        [Hop.DiskProbe]::Identify((New-Head $offset (Get-Ascii $text))) | Should -Be $name
+        [Roomie.DiskProbe]::Identify((New-Head $offset (Get-Ascii $text))) | Should -Be $name
     }
     It 'recognises LUKS' {
-        [Hop.DiskProbe]::Identify((New-Head 0 ([byte[]](0x4C, 0x55, 0x4B, 0x53, 0xBA, 0xBE)))) | Should -Be 'luks'
+        [Roomie.DiskProbe]::Identify((New-Head 0 ([byte[]](0x4C, 0x55, 0x4B, 0x53, 0xBA, 0xBE)))) | Should -Be 'luks'
     }
     It 'recognises ext by its magic number and a sensible superblock' {
         $head = New-Head 1080 ([byte[]](0x53, 0xEF))
         [BitConverter]::GetBytes([uint32]1000).CopyTo($head, 1024)
-        [Hop.DiskProbe]::Identify($head) | Should -Be 'ext'
+        [Roomie.DiskProbe]::Identify($head) | Should -Be 'ext'
     }
     It 'is not fooled by the ext magic number alone' {
-        [Hop.DiskProbe]::Identify((New-Head 1080 ([byte[]](0x53, 0xEF)))) | Should -BeNullOrEmpty
+        [Roomie.DiskProbe]::Identify((New-Head 1080 ([byte[]](0x53, 0xEF)))) | Should -BeNullOrEmpty
     }
     It 'reads the ID of the file system GRUB would look for' {
         $head = New-Head 1080 ([byte[]](0x53, 0xEF))
         [BitConverter]::GetBytes([uint32]1000).CopyTo($head, 1024)
         ([byte[]](0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0, 0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF0)).CopyTo($head, 1128)
-        [Hop.DiskProbe]::IdentifyUuid($head) | Should -Be '12345678-9abc-def0-1234-56789abcdef0'
+        [Roomie.DiskProbe]::IdentifyUuid($head) | Should -Be '12345678-9abc-def0-1234-56789abcdef0'
     }
     It 'has no ID to give for a partition it does not recognise' {
-        [Hop.DiskProbe]::IdentifyUuid((New-Object byte[] (128KB))) | Should -BeNullOrEmpty
+        [Roomie.DiskProbe]::IdentifyUuid((New-Object byte[] (128KB))) | Should -BeNullOrEmpty
     }
     It 'says nothing about an empty partition' {
-        [Hop.DiskProbe]::Identify((New-Object byte[] (128KB))) | Should -BeNullOrEmpty
+        [Roomie.DiskProbe]::Identify((New-Object byte[] (128KB))) | Should -BeNullOrEmpty
     }
     It 'does not count BitLocker as Linux' {
         $LinuxSignatures | Should -Not -Contain 'bitlocker'
@@ -2320,12 +2320,12 @@ Describe 'DiskProbe' {
 
 Describe 'CancelGate' {
     It 'lets Cancel win before the disk stage, and stops the disk stage' {
-        $gate = New-Object Hop.CancelGate
+        $gate = New-Object Roomie.CancelGate
         $gate.TryCancel() | Should -BeTrue
         $gate.EnterDiskStage() | Should -BeFalse
     }
     It 'refuses Cancel once the disk is changing' {
-        $gate = New-Object Hop.CancelGate
+        $gate = New-Object Roomie.CancelGate
         $gate.EnterDiskStage() | Should -BeTrue
         $gate.TryCancel() | Should -BeFalse
     }
@@ -2333,11 +2333,11 @@ Describe 'CancelGate' {
 
 Describe 'Firmware after the Secure Boot check' {
     # Read only. Confirm-SecureBootUEFI turns the firmware privilege off when it finishes,
-    # so hop has to ask for it again. This found a bug that stopped installs on every PC.
+    # so roomie has to ask for it again. This found a bug that stopped installs on every PC.
     It 'can still read the startup menu' {
-        try { [void][Hop.Firmware]::BootOrderNumbers() } catch { Set-ItResult -Skipped -Because 'this PC has no readable firmware' }
+        try { [void][Roomie.Firmware]::BootOrderNumbers() } catch { Set-ItResult -Skipped -Because 'this PC has no readable firmware' }
         [void](Test-SecureBoot)
-        { [void][Hop.Firmware]::BootOrderNumbers() } | Should -Not -Throw
+        { [void][Roomie.Firmware]::BootOrderNumbers() } | Should -Not -Throw
     }
 }
 
@@ -2363,15 +2363,15 @@ Describe 'Assert-FirmwareAccess' {
 
 Describe 'Engine' {
     It 'writes the reason a command stopped to the log' {
-        $engine = New-Object Hop.Engine
+        $engine = New-Object Roomie.Engine
         try {
-            $invoke = [Hop.Engine].GetMethod('Invoke', [Reflection.BindingFlags]'NonPublic,Instance')
-            { $invoke.Invoke($engine, @('Get-NoSuchHopCommand', $null)) } | Should -Throw
-            ($engine.Log -join "`n") | Should -BeLike '*Stopped:*Get-NoSuchHopCommand*'
+            $invoke = [Roomie.Engine].GetMethod('Invoke', [Reflection.BindingFlags]'NonPublic,Instance')
+            { $invoke.Invoke($engine, @('Get-NoSuchRoomieCommand', $null)) } | Should -Throw
+            ($engine.Log -join "`n") | Should -BeLike '*Stopped:*Get-NoSuchRoomieCommand*'
         } finally { $engine.Dispose() }
     }
-    It 'tells the window when a restart is hop''s own' {
-        $engine = New-Object Hop.Engine
+    It 'tells the window when a restart is roomie''s own' {
+        $engine = New-Object Roomie.Engine
         try {
             $engine.RoomRestarting | Should -BeFalse
             $engine.Sync['RoomRestarting'] = $true
@@ -2379,7 +2379,7 @@ Describe 'Engine' {
         } finally { $engine.Dispose() }
     }
     It 'keeps a missing value missing, so a sentence can leave it out' {
-        $engine = New-Object Hop.Engine
+        $engine = New-Object Roomie.Engine
         try {
             $catalog = $engine.GetCatalog()
             $null -eq ($catalog | Where-Object Id -eq 'mint-cinnamon').Version | Should -BeTrue
@@ -2391,7 +2391,7 @@ Describe 'Engine' {
 Describe 'Firmware load option' {
     It 'lays the entry out the way UEFI expects' {
         $guid = [guid]'11111111-2222-3333-4444-555555555555'
-        $option = [Hop.Firmware]::LoadOption('A', 1, 2048, 4096, $guid, '\EFI\hop\BOOTX64.EFI')
+        $option = [Roomie.Firmware]::LoadOption('A', 1, 2048, 4096, $guid, '\EFI\roomie\BOOTX64.EFI')
 
         [BitConverter]::ToUInt32($option, 0) | Should -Be 1                # LOAD_OPTION_ACTIVE
         [Text.Encoding]::Unicode.GetString($option, 6, 2) | Should -Be 'A' # description
@@ -2471,7 +2471,7 @@ Describe 'Make room''s tasks and copy' {
         Mock Restore-Paging { }
         Mock Invoke-Shutdown { }
         Mock Invoke-Defrag { }
-        Mock Get-RestartCopy { "$env:ProgramData\hop-restart-test\hop.exe" }
+        Mock Get-RestartCopy { "$env:ProgramData\roomie-restart-test\roomie.exe" }
         Mock Remove-RestartCopy { }
         Mock Remove-RoomTask { }
         Mock Get-ScheduledTask { [pscustomobject]@{ TaskName = $TaskName } }
@@ -2481,7 +2481,7 @@ Describe 'Make room''s tasks and copy' {
         Mock Invoke-Shutdown { Should -Invoke Set-RoomTasks -Times 1 -Scope It }
         Start-MakeRoom
         Should -Invoke Invoke-Shutdown -Times 1
-        (Read-RoomState).CopyFolder | Should -Be "$env:ProgramData\hop-restart-test"
+        (Read-RoomState).CopyFolder | Should -Be "$env:ProgramData\roomie-restart-test"
     }
     It 'puts everything back and does not restart if a task cannot be made' {
         Mock Set-RoomTasks { throw 'no tasks here' }
@@ -2503,14 +2503,14 @@ Describe 'Make room''s tasks and copy' {
         Should -Invoke Invoke-Shutdown -Times 0
         Should -Invoke Restore-Paging -Times 1
     }
-    It 'puts the settings back from the task when nobody came back to hop' {
+    It 'puts the settings back from the task when nobody came back to roomie' {
         Start-MakeRoom
         Restore-RoomFromTask
         Should -Invoke Set-Hibernation -ParameterFilter { $On } -Times 1
         Should -Invoke Restore-Paging -Times 1
         Should -Invoke New-ChangeJournal -Times 1
         Test-Path $RoomPath | Should -BeFalse
-        Should -Invoke Remove-RestartCopy -ParameterFilter { $Folder -eq "$env:ProgramData\hop-restart-test" }
+        Should -Invoke Remove-RestartCopy -ParameterFilter { $Folder -eq "$env:ProgramData\roomie-restart-test" }
         Should -Invoke Remove-RoomTask -ParameterFilter { $Name -eq $ResumeTaskName }
         Should -Invoke Remove-RoomTask -ParameterFilter { $Name -eq $RestoreTaskName }
     }
@@ -2518,7 +2518,7 @@ Describe 'Make room''s tasks and copy' {
         Start-MakeRoom
         Restore-RoomSettings
         Should -Invoke Remove-RoomTask -ParameterFilter { $Name -eq $RestoreTaskName } -Times 1
-        Should -Invoke Remove-RestartCopy -ParameterFilter { $Folder -eq "$env:ProgramData\hop-restart-test" } -Times 1
+        Should -Invoke Remove-RestartCopy -ParameterFilter { $Folder -eq "$env:ProgramData\roomie-restart-test" } -Times 1
     }
 }
 
@@ -2526,18 +2526,18 @@ Describe 'The copy the tasks run' {
     It 'is in a new folder that only administrators and SYSTEM can write to' {
         $parent = Join-Path $TestDrive 'data'
         New-Item -ItemType Directory -Path $parent | Out-Null
-        $copy = [Hop.RestartCopy]::Create($parent)
+        $copy = [Roomie.RestartCopy]::Create($parent)
         try {
             Test-Path -LiteralPath $copy | Should -BeTrue
             $folder = Split-Path $copy -Parent
-            Split-Path $folder -Leaf | Should -BeLike 'hop-restart-*'
+            Split-Path $folder -Leaf | Should -BeLike 'roomie-restart-*'
             $rights = Get-Acl -LiteralPath $folder
             $rights.AreAccessRulesProtected | Should -BeTrue
             $writing = [Security.AccessControl.FileSystemRights]'WriteData,AppendData,WriteAttributes,WriteExtendedAttributes,Delete,DeleteSubdirectoriesAndFiles,ChangePermissions,TakeOwnership'
             $writers = @($rights.Access | Where-Object { ($_.FileSystemRights -band $writing) -ne 0 } |
                     ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value })
             ($writers | Sort-Object) -join ',' | Should -Be 'S-1-5-18,S-1-5-32-544'
-            (Get-Item -LiteralPath $copy).Length | Should -Be (Get-Item -LiteralPath ([Hop.RestartCopy]::RunningImage())).Length
+            (Get-Item -LiteralPath $copy).Length | Should -Be (Get-Item -LiteralPath ([Roomie.RestartCopy]::RunningImage())).Length
         } finally {
             [IO.Directory]::Delete((Split-Path $copy -Parent), $true)
         }
@@ -2545,8 +2545,8 @@ Describe 'The copy the tasks run' {
     It 'names a different folder each time, so nothing can be waiting in it' {
         $parent = Join-Path $TestDrive 'data2'
         New-Item -ItemType Directory -Path $parent | Out-Null
-        $one = [Hop.RestartCopy]::Create($parent)
-        $two = [Hop.RestartCopy]::Create($parent)
+        $one = [Roomie.RestartCopy]::Create($parent)
+        $two = [Roomie.RestartCopy]::Create($parent)
         $one | Should -Not -Be $two
         [IO.Directory]::Delete((Split-Path $one -Parent), $true)
         [IO.Directory]::Delete((Split-Path $two -Parent), $true)
@@ -2560,9 +2560,9 @@ Describe 'The copy the tasks run' {
     It 'makes the tasks with fixed arguments, the logon one elevated and for this user only' {
         $script:tasks = @{}
         Mock Register-ScheduledTask { $script:tasks[$TaskName] = @{ Action = $Action; Principal = $Principal; Trigger = $Trigger } }
-        Set-RoomTasks "$env:ProgramData\hop-restart-x\hop.exe"
+        Set-RoomTasks "$env:ProgramData\roomie-restart-x\roomie.exe"
         $resume = $script:tasks[$ResumeTaskName]
-        $resume.Action.Execute | Should -Be "$env:ProgramData\hop-restart-x\hop.exe"
+        $resume.Action.Execute | Should -Be "$env:ProgramData\roomie-restart-x\roomie.exe"
         $resume.Action.Arguments | Should -BeNullOrEmpty
         $resume.Principal.RunLevel | Should -Be 'Highest'
         $resume.Trigger.UserId | Should -Be ([Security.Principal.WindowsIdentity]::GetCurrent().Name)

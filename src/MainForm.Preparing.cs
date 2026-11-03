@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.Linq;
 using System.Management.Automation;
 using System.Threading.Tasks;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     sealed partial class MainForm
     {
@@ -35,7 +35,7 @@ namespace Hop
             Native.KeepAwake(false);
         }
 
-        /// <summary>The same for work that only reads the PC, which closing hop can simply stop.</summary>
+        /// <summary>The same for work that only reads the PC, which closing roomie can simply stop.</summary>
         void BeginReading(Run[][] lines, string firstNote)
         {
             BeginWork(lines, firstNote);
@@ -76,7 +76,7 @@ namespace Hop
                 if (cancelling) throw new PipelineStoppedException();
                 // Its last line. Whatever ended it early and silently, this says it didn't get there.
                 bool finished = engine.Stage == LastStage;
-                // What hop knows is from before the install, and Undo has to say what it changed.
+                // What roomie knows is from before the install, and Undo has to say what it changed.
                 bool reread = false;
                 try
                 {
@@ -90,10 +90,10 @@ namespace Hop
                 // The engine can end with nothing thrown, so only what's on the PC says it worked.
                 if (!finished || !reread || (startup.Status != "ready" && startup.Status != "installed"))
                 {
-                    string what = !reread ? "hop can't tell whether it finished, so it won't say it's ready."
+                    string what = !reread ? "roomie can't tell whether it finished, so it won't say it's ready."
                         : startup.Status == "none" ? "Your disk wasn't changed."
                         : "It left some changes behind, which Clean up removes.";
-                    await ShowFailureAsync($"hop stopped before {system.Name} was ready. {what} {engine.LastError}".Trim());
+                    await ShowFailureAsync($"roomie stopped before {system.Name} was ready. {what} {engine.LastError}".Trim());
                     return;
                 }
                 prepared = system;

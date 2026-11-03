@@ -11,10 +11,10 @@ function Mount-Iso([string]$Path) {
         if (-not $image.Attached) {
             try { $image = Mount-DiskImage -ImagePath $Path -PassThru }
             catch {
-                # Unverified on every Windows build: if mounting won't share the file with hop's read-only
+                # Unverified on every Windows build: if mounting won't share the file with roomie's read-only
                 # hold on it, mount without the hold rather than not at all, and say so.
                 if (-not $script:IsoLock) { throw }
-                Write-Log "Mounting failed while hop held the ISO open ($($_.Exception.Message)); mounting without the hold."
+                Write-Log "Mounting failed while roomie held the ISO open ($($_.Exception.Message)); mounting without the hold."
                 Unlock-Iso
                 $image = Mount-DiskImage -ImagePath $Path -PassThru
             }
@@ -55,27 +55,27 @@ function Read-Iso([string]$Path, $Distro) {
         throw 'This ISO cannot start on a modern (UEFI) PC.'
     }
     if ($Distro.EspShell -and -not (Test-Path -LiteralPath (Join-Path $root $Distro.EspShell))) {
-        throw "This version of $($Distro.Name) starts in a way hop doesn't know yet, so it couldn't start from the installer partition. Nothing has been changed. Try a different system."
+        throw "This version of $($Distro.Name) starts in a way roomie doesn't know yet, so it couldn't start from the installer partition. Nothing has been changed. Try a different system."
     }
     if ($Distro.Live) {
         if (-not (Test-Path -LiteralPath (Join-Path $root $Distro.Live))) { throw "This ISO doesn't look like $($Distro.Name): it has no $($Distro.Live). Check it's the right file." }
     } else {
         # The boot loader finds the installer partition by this file.
         if (-not (Test-Path -LiteralPath (Join-Path $root '.disk\info'))) {
-            throw 'This ISO is not an Ubuntu-style live system. hop can use your own ISO of an Ubuntu-based system, or of Omarchy, Arch, CachyOS, Fedora, Ultramarine or Debian if it keeps the name its project gave it. Otherwise pick the system from the list.'
+            throw 'This ISO is not an Ubuntu-style live system. roomie can use your own ISO of an Ubuntu-based system, or of Omarchy, Arch, CachyOS, Fedora, Ultramarine or Debian if it keeps the name its project gave it. Otherwise pick the system from the list.'
         }
         $live = Get-ChildItem -LiteralPath $root -Directory -Force | Where-Object {
             $_.Name -like 'casper*' -and (Get-ChildItem -LiteralPath $_.FullName -Filter '*.squashfs' -Force)
         }
         if (-not $live) {
-            throw 'This ISO is not an Ubuntu-style live system. hop can use your own ISO of an Ubuntu-based system, or of Omarchy, Arch, CachyOS, Fedora, Ultramarine or Debian if it keeps the name its project gave it. Otherwise pick the system from the list.'
+            throw 'This ISO is not an Ubuntu-style live system. roomie can use your own ISO of an Ubuntu-based system, or of Omarchy, Arch, CachyOS, Fedora, Ultramarine or Debian if it keeps the name its project gave it. Otherwise pick the system from the list.'
         }
     }
     if ($Distro.UntriedFile -and (Test-Path -LiteralPath (Join-Path $root $Distro.UntriedFile))) {
-        throw "This version of $($Distro.Name) installs in a way hop hasn't tried, so hop can't say it would work. Nothing has been changed. Try a different system."
+        throw "This version of $($Distro.Name) installs in a way roomie hasn't tried, so roomie can't say it would work. Nothing has been changed. Try a different system."
     }
     if (-not (Test-BootConfigKnown $Distro $root)) {
-        throw "This version of $($Distro.Name) starts in a way hop doesn't know yet, so it couldn't start from the installer partition. Nothing has been changed. Try a different system."
+        throw "This version of $($Distro.Name) starts in a way roomie doesn't know yet, so it couldn't start from the installer partition. Nothing has been changed. Try a different system."
     }
     # FAT32 can't hold links, and Windows can't see them in an ISO, so a kernel reached
     # through one wouldn't be there at startup. Checked on the catalog's ISOs: none do this.
@@ -106,15 +106,15 @@ function Read-Iso([string]$Path, $Distro) {
     }
 }
 
-# A catalog entry's FullDisk or SecondDisk can name a file that means hop hasn't tried that ISO there, though it has next to
+# A catalog entry's FullDisk or SecondDisk can name a file that means roomie hasn't tried that ISO there, though it has next to
 # Windows. Found once the ISO is open, and before the disk changes.
 function Assert-IsoTriedThere($Distro, $Iso, [switch]$FullDisk, [switch]$SecondDisk) {
     if ($FullDisk) {
         $file = $Distro.FullDisk.UntriedFile
-        $reason = "hop hasn't tried replacing Windows with this version of $($Distro.Name), so it can't say it would work. Nothing has been changed. You can still install it next to Windows."
+        $reason = "roomie hasn't tried replacing Windows with this version of $($Distro.Name), so it can't say it would work. Nothing has been changed. You can still install it next to Windows."
     } elseif ($SecondDisk -and $Distro.SecondDisk) {
         $file = $Distro.SecondDisk.UntriedFile
-        $reason = "hop hasn't tried this version of $($Distro.Name) on a second disk, so it can't say it would work. Nothing has been changed. Choose a drive on the disk Windows is on."
+        $reason = "roomie hasn't tried this version of $($Distro.Name) on a second disk, so it can't say it would work. Nothing has been changed. Choose a drive on the disk Windows is on."
     } else { return }
     if ($file -and (Test-Path -LiteralPath (Join-Path "$($Iso.Letter):\" $file))) { throw $reason }
 }

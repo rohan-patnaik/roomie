@@ -1,6 +1,6 @@
 name: Omarchy VM
 
-# Installs Omarchy next to a stand-in Windows, on a disk laid out by hop's rules, in QEMU with OVMF. Runs on a push to a
+# Installs Omarchy next to a stand-in Windows, on a disk laid out by roomie's rules, in QEMU with OVMF. Runs on a push to a
 # probe/omarchy branch, or by hand. Green proves nothing by itself: read report.txt and look at the screens. See docs/TESTING.md.
 on:
   push:
@@ -43,7 +43,7 @@ jobs:
             memory: 8
             encrypt: ''
             prepare: ''
-          # Replacing Windows, which copies the live system to memory first: the ISO plus 4 GB, as hop asks.
+          # Replacing Windows, which copies the live system to memory first: the ISO plus 4 GB, as roomie asks.
           - name: 4.0.6-replacing-windows
             url: https://iso.omarchy.org/omarchy-4.0.6.iso
             sha: ''
@@ -70,7 +70,7 @@ jobs:
           [ -n "$want" ] || want=$(curl -fsSL '${{ matrix.url }}.sha256' | cut -d' ' -f1)
           echo "$want  /mnt/ovm/omarchy.iso" | sha256sum -c - | sudo tee /mnt/ovm/out/iso-checksum.txt
 
-      - name: Lay out the disk as hop does
+      - name: Lay out the disk as roomie does
         run: sudo python3 tools/vm/omarchy/omarchyvm.py prepare --iso /mnt/ovm/omarchy.iso ${{ matrix.prepare }}
 
       - name: Install into the free space and restart

@@ -54,7 +54,7 @@ function Get-IsoKernel([string]$Root) {
 }
 
 function Get-SecureBootAdvice {
-    $advice = "Turn off Secure Boot in this PC's BIOS settings, then open hop and install again."
+    $advice = "Turn off Secure Boot in this PC's BIOS settings, then open roomie and install again."
     if (Test-BitLockerOn) { $advice += ' Have your BitLocker recovery key ready first, because Windows may ask for it.' }
     $advice
 }
@@ -76,13 +76,13 @@ function Get-SecureBootPlace {
 
 function Get-SecureBootSteps {
     $notes = @('Save your work first. Nothing on your disk changes.')
-    if (Test-BitLockerOn) { $notes += 'hop pauses BitLocker for this restart. Have your recovery key ready anyway, at account.microsoft.com/devices/recoverykey.' }
+    if (Test-BitLockerOn) { $notes += 'roomie pauses BitLocker for this restart. Have your recovery key ready anyway, at account.microsoft.com/devices/recoverykey.' }
     [pscustomobject]@{
         Steps = @(
             '**Restart to BIOS** opens this PC''s settings.'
             "Find **Secure Boot** and set it to **Disabled**. $(Get-SecureBootPlace)"
             '**Save and exit**, often with **F10**. Windows starts again.'
-            'Open hop again and carry on.'
+            'Open roomie again and carry on.'
         )
         Notes = $notes
     }

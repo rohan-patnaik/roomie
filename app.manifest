@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="Hop.app" />
+  <assemblyIdentity version="1.0.0.0" name="Roomie.app" />
 
   <!-- Resizing partitions and editing boot entries needs administrator rights. -->
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">

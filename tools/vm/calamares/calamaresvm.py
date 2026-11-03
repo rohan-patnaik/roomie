@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Installs Debian or CachyOS next to a stand-in Windows with their real Calamares, on a disk laid out as hop leaves one.
+"""Installs Debian or CachyOS next to a stand-in Windows with their real Calamares, on a disk laid out as roomie leaves one.
 
 The disk gets a 200 MB EFI partition with stand-ins for Windows' files, a reserved partition, an NTFS "C:", FAT32
-HOPINSTALL filled as Copy-Installer fills it, free space for Linux, and a recovery partition at the end. The numbers are
-the ones Windows gives them: Setup's four first, then hop's HOPINSTALL as 5. prepare.ps1 runs the engine's own
-Update-BootConfig and Copy-EspLoader. The firmware then starts hop's loader through Boot0042 and BootNext, as hop
+ROOMIEINST filled as Copy-Installer fills it, free space for Linux, and a recovery partition at the end. The numbers are
+the ones Windows gives them: Setup's four first, then roomie's ROOMIEINST as 5. prepare.ps1 runs the engine's own
+Update-BootConfig and Copy-EspLoader. The firmware then starts roomie's loader through Boot0042 and BootNext, as roomie
 writes them. The test adds a root shell on the serial port to the live system's menu, which it only uses to read
 logs and to know when the desktop is up. Calamares itself is driven through its screens: QEMU takes a screenshot,
 tesseract reads it, and the mouse and keys go in through QEMU, following the steps Get-Steps renders.
@@ -12,7 +12,7 @@ tesseract reads it, and the mouse and keys go in through QEMU, following the ste
     calamaresvm.py prepare --distro debian --iso debian.iso   lay out and fill the disk, write the startup entries
     calamaresvm.py install --distro debian                    start it, install with Calamares, restart and wait
     calamaresvm.py check --stage installed                    what changed on the disk, what the installed system logged
-    calamaresvm.py renumber                                   remove HOPINSTALL and close up the GPT, as Windows does
+    calamaresvm.py renumber                                   remove ROOMIEINST and close up the GPT, as Windows does
     calamaresvm.py boot --stage renumbered                    start from the disk again and see what GRUB does
 
 Needs root, qemu-system-x86, ovmf, gdisk, dosfstools, ntfs-3g, pwsh, tesseract, python3-pil and virt-firmware.
@@ -41,14 +41,14 @@ ESP_MB = 200
 MSR_MB = 16
 RECOVERY_MB = 750
 SECTOR = 512
-USER = 'hop'
-FULL_NAME = 'hop'
-PASSWORD = 'Hopvm-Test-2026'
-# Added after hop's own edits, for this test only: a root shell on the serial port, to read logs with.
+USER = 'roomie'
+FULL_NAME = 'roomie'
+PASSWORD = 'Roomievm-Test-2026'
+# Added after roomie's own edits, for this test only: a root shell on the serial port, to read logs with.
 TEST_ARGS = 'systemd.debug_shell=ttyS0'
 NAMES = {'debian': 'Debian', 'cachyos': 'CachyOS'}
-# Windows' numbers: Setup makes the first four, and hop's installer partition takes the next free one.
-NUMBERS = {'MSR': 2, 'C:': 3, 'Recovery': 4, 'HOPINSTALL': 5}
+# Windows' numbers: Setup makes the first four, and roomie's installer partition takes the next free one.
+NUMBERS = {'MSR': 2, 'C:': 3, 'Recovery': 4, 'ROOMIEINST': 5}
 
 
 def pwsh(*argv):
@@ -84,14 +84,14 @@ def write_vars(name, first, size, guid):
     shutil.copyfile(ovm.OVMF_VARS, VARS)
     store = autodetect.open_varstore(VARS)
     variables = store.get_varlist()
-    # A stand-in for Windows first, which the firmware can't start, then hop's entry, as Register-Installer adds it.
+    # A stand-in for Windows first, which the firmware can't start, then roomie's entry, as Register-Installer adds it.
     variables.set_boot_entry(0x0000, 'Windows Boot Manager', devpath.DevicePath(load_option_path(1, first, size, guid, r'\EFI\Microsoft\Boot\bootmgfw.efi')))
     variables.append_boot_order(0x0000)
-    variables.set_boot_entry(0x0042, f'{name} installer (hop)', devpath.DevicePath(load_option_path(1, first, size, guid, r'\EFI\hop\BOOTX64.EFI')))
+    variables.set_boot_entry(0x0042, f'{name} installer (roomie)', devpath.DevicePath(load_option_path(1, first, size, guid, r'\EFI\roomie\BOOTX64.EFI')))
     variables.append_boot_order(0x0042)
     variables.set_boot_next(0x0042)
     store.write_varstore(VARS, variables)
-    note(f'Startup entries: Boot0000 "Windows Boot Manager" (a stand-in), Boot0042 "{name} installer (hop)" at \\EFI\\hop\\BOOTX64.EFI, BootNext 0042')
+    note(f'Startup entries: Boot0000 "Windows Boot Manager" (a stand-in), Boot0042 "{name} installer (roomie)" at \\EFI\\roomie\\BOOTX64.EFI, BootNext 0042')
 
 
 def prepare(args):
@@ -99,14 +99,14 @@ def prepare(args):
     iso = mount(args.iso, os.path.join(WORK, 'iso'), '-o', 'loop,ro')
     sizes = from_json(pwsh('sizes', args.distro, iso))
     log(json.dumps(sizes, indent=1))
-    note(f'ISO {os.path.basename(args.iso)}: HOPINSTALL {sizes["InstallerGB"]} GB for {sizes["Bytes"]} bytes. '
+    note(f'ISO {os.path.basename(args.iso)}: ROOMIEINST {sizes["InstallerGB"]} GB for {sizes["Bytes"]} bytes. '
          f'Kernel {sizes["Kernel"]}, there: {sizes["KernelFound"]}. Live image there: {sizes["LiveFound"]}. Menu known: {sizes["BootKnown"]}')
-    note(f'hop refuses it next to Windows today: {sizes["Refused"]}')
+    note(f'roomie refuses it next to Windows today: {sizes["Refused"]}')
     if sizes['TooBig'] or not sizes['BootKnown'] or not sizes['LiveFound'] or (sizes['Kernel'] and not sizes['KernelFound']):
         note('Read-Iso would refuse this ISO.')
         sys.exit(1)
     steps = from_json(pwsh('steps', args.distro, '-More', f'{LINUX_GB},{sizes["InstallerGB"]},{args.esp_mb}'))
-    note('--- the steps hop shows, from Get-Steps')
+    note('--- the steps roomie shows, from Get-Steps')
     for i, step in enumerate(steps['Steps'], 1):
         note(f'  {i}. {step}')
     for line in steps['Notes']:
@@ -141,7 +141,7 @@ def prepare(args):
         run('mkfs.fat', '-F', '32', f'{loop}p1')
         run('mkntfs', '-Q', '-L', 'Windows', f'{loop}p3')
         run('mkntfs', '-Q', f'{loop}p4')
-        run('mkfs.fat', '-F', '32', '-n', 'HOPINSTALL', f'{loop}p5')
+        run('mkfs.fat', '-F', '32', '-n', 'ROOMIEINST', f'{loop}p5')
         rng = random.Random(42)
         with open(f'{loop}p2', 'r+b') as f:
             f.write(bytes(rng.getrandbits(8) for _ in range(1 << 16)))
@@ -182,7 +182,7 @@ def prepare(args):
         # The engine's own edits, as Install-Linux and Register-Installer make them, and its loader on the EFI partition.
         run('pwsh', '-NoProfile', '-File', os.path.join(HERE, 'prepare.ps1'), 'boot', args.distro, installer, esp)
         menu = os.path.join(installer, 'boot/grub/grub.cfg')
-        shutil.copyfile(menu, os.path.join(OUT, 'grub-hop.cfg'))
+        shutil.copyfile(menu, os.path.join(OUT, 'grub-roomie.cfg'))
         for folder, _, files in os.walk(os.path.join(installer, 'boot/grub')):
             for name in files:
                 if not name.endswith('.cfg'):
@@ -193,13 +193,13 @@ def prepare(args):
                 lines = [line.strip() for line in text.splitlines() if re.match(r'\s*linux\s', line)]
                 if not lines:
                     continue
-                note(f'hop\'s menu, {os.path.relpath(path, installer)}: {lines[0]}')
+                note(f'roomie\'s menu, {os.path.relpath(path, installer)}: {lines[0]}')
                 text = re.sub(r'(?m)^(\s*linux\s.*)$', lambda m: m.group(1) + ' ' + TEST_ARGS, text)
                 with open(path, 'w', encoding='latin-1') as f:
                     f.write(text)
-        with open(os.path.join(esp, 'EFI/hop/grub.cfg')) as f:
-            note('hop\'s grub.cfg on the EFI partition: ' + ' | '.join(f.read().splitlines()))
-        note('\\EFI\\hop: ' + ', '.join(sorted(os.listdir(os.path.join(esp, 'EFI/hop')))))
+        with open(os.path.join(esp, 'EFI/roomie/grub.cfg')) as f:
+            note('roomie\'s grub.cfg on the EFI partition: ' + ' | '.join(f.read().splitlines()))
+        note('\\EFI\\roomie: ' + ', '.join(sorted(os.listdir(os.path.join(esp, 'EFI/roomie')))))
         run('df', '-h', installer, esp)
         for folder in (esp, installer):
             run('umount', folder)
@@ -536,7 +536,7 @@ def click_next(vm, screen, label='Next'):
 
 
 def drive(vm, distro, state):
-    """Calamares's real screens, as hop's steps say."""
+    """Calamares's real screens, as roomie's steps say."""
     done = {}
     deadline = time.time() + 2400
     last = None
@@ -654,7 +654,7 @@ def drive(vm, distro, state):
             continue
         if same >= 15:
             raise RuntimeError('Stuck on a screen:\n' + text)
-        # Language, location, keyboard and anything else hop's steps leave as they are.
+        # Language, location, keyboard and anything else roomie's steps leave as they are.
         if click_next(vm, screen):
             page = next((line for line in text.splitlines() if len(line) > 8), '')
             note(f'Next on a screen the steps leave alone: {page[:200]}')
@@ -799,19 +799,19 @@ def after_install(vm, distro):
         return
     root = roots[0]
     note(f'The new root partition: {root}')
-    lines = ['#!/bin/sh', 'sleep 60', 'mkdir -p /var/lib/hop-marker', 'n=$(ls /var/lib/hop-marker | wc -l)',
-             'f=/var/lib/hop-marker/boot-$((n+1)).txt',
+    lines = ['#!/bin/sh', 'sleep 60', 'mkdir -p /var/lib/roomie-marker', 'n=$(ls /var/lib/roomie-marker | wc -l)',
+             'f=/var/lib/roomie-marker/boot-$((n+1)).txt',
              '{ date; cat /proc/cmdline; echo "root $(findmnt -no SOURCE /)"; echo "efi $(findmnt -no SOURCE /boot/efi)";'
              ' echo "display-manager $(systemctl is-active display-manager)"; echo "graphical $(systemctl is-active graphical.target)";'
              ' loginctl list-sessions --no-legend; lsblk -o NAME,FSTYPE,LABEL,MOUNTPOINTS; } > $f 2>&1', 'sync']
-    unit = ['[Unit]', 'Description=hop test marker', '[Service]', 'Type=simple', 'ExecStart=/usr/local/sbin/hop-marker', '[Install]', 'WantedBy=multi-user.target']
+    unit = ['[Unit]', 'Description=roomie test marker', '[Service]', 'Type=simple', 'ExecStart=/usr/local/sbin/roomie-marker', '[Install]', 'WantedBy=multi-user.target']
     quoted = ' '.join("'" + line.replace("'", "'\\''") + "'" for line in lines)
-    vm.sh(f'mkdir -p /run/hoproot && mount {root} /run/hoproot && mkdir -p /run/hoproot/usr/local/sbin && printf "%s\\n" {quoted} > /run/hoproot/usr/local/sbin/hop-marker && chmod 755 /run/hoproot/usr/local/sbin/hop-marker')
-    vm.sh('printf "%s\\n" ' + ' '.join(f"'{line}'" for line in unit) + ' > /run/hoproot/etc/systemd/system/hop-marker.service && '
-          'mkdir -p /run/hoproot/etc/systemd/system/multi-user.target.wants && ln -sf /etc/systemd/system/hop-marker.service /run/hoproot/etc/systemd/system/multi-user.target.wants/hop-marker.service')
-    record(vm, 'target', ('cat /run/hoproot/etc/fstab', 'grep -n -E "search|linux\\s|set root|insmod part" /run/hoproot/boot/grub/grub.cfg | head -n 20',
-                          'cat /run/hoproot/usr/local/sbin/hop-marker', 'umount /run/hoproot'),
-           report=('cat /run/hoproot/etc/fstab', 'grep -n -E "search|linux\\s|set root|insmod part" /run/hoproot/boot/grub/grub.cfg | head -n 20'))
+    vm.sh(f'mkdir -p /run/roomieroot && mount {root} /run/roomieroot && mkdir -p /run/roomieroot/usr/local/sbin && printf "%s\\n" {quoted} > /run/roomieroot/usr/local/sbin/roomie-marker && chmod 755 /run/roomieroot/usr/local/sbin/roomie-marker')
+    vm.sh('printf "%s\\n" ' + ' '.join(f"'{line}'" for line in unit) + ' > /run/roomieroot/etc/systemd/system/roomie-marker.service && '
+          'mkdir -p /run/roomieroot/etc/systemd/system/multi-user.target.wants && ln -sf /etc/systemd/system/roomie-marker.service /run/roomieroot/etc/systemd/system/multi-user.target.wants/roomie-marker.service')
+    record(vm, 'target', ('cat /run/roomieroot/etc/fstab', 'grep -n -E "search|linux\\s|set root|insmod part" /run/roomieroot/boot/grub/grub.cfg | head -n 20',
+                          'cat /run/roomieroot/usr/local/sbin/roomie-marker', 'umount /run/roomieroot'),
+           report=('cat /run/roomieroot/etc/fstab', 'grep -n -E "search|linux\\s|set root|insmod part" /run/roomieroot/boot/grub/grub.cfg | head -n 20'))
 
 
 def restart(vm):
@@ -876,7 +876,7 @@ def boot(args):
         print_vars(f'after-{args.stage}')
 
 
-# --- Windows removing hop's installer partition ---------------------------------------
+# --- Windows removing roomie's installer partition ---------------------------------------
 
 def numbers():
     table = run('sgdisk', '-p', DISK, capture=True)
@@ -884,10 +884,10 @@ def numbers():
 
 
 def renumber(args):
-    """Deletes HOPINSTALL and moves every later GPT entry down one, as tests/Probe-GptNumbers.ps1 saw Windows do."""
+    """Deletes ROOMIEINST and moves every later GPT entry down one, as tests/Probe-GptNumbers.ps1 saw Windows do."""
     present, table = numbers()
-    note('--- before removing HOPINSTALL\n' + table)
-    gone = NUMBERS['HOPINSTALL']
+    note('--- before removing ROOMIEINST\n' + table)
+    gone = NUMBERS['ROOMIEINST']
     run('sgdisk', '-d', str(gone), DISK)
     for number in sorted(n for n in present if n > gone):
         run('sgdisk', '-r', f'{number - 1}:{number}', DISK)
@@ -907,7 +907,7 @@ def check(args):
     with open(os.path.join(OUT, f'layout-{args.stage}.txt'), 'w') as f:
         f.write(layout)
     note(f'--- the disk, {args.stage}\n' + layout)
-    names = [n for n in NUMBERS if not (args.stage == 'renumbered' and n == 'HOPINSTALL')]
+    names = [n for n in NUMBERS if not (args.stage == 'renumbered' and n == 'ROOMIEINST')]
     loop = attach(read_only=True)
     try:
         after = partition_hashes(loop, names)
@@ -920,7 +920,7 @@ def check(args):
         for path, digest in sorted(state['esp'].items()):
             same = esp_after.get(path) == digest
             note(f'EFI partition {path}: {"unchanged" if same else "CHANGED or gone"}')
-            # Windows' own files and hop's. The fallback loader is a stand-in for what a firmware starts with no entries.
+            # Windows' own files and roomie's. The fallback loader is a stand-in for what a firmware starts with no entries.
             if not same and not path.lower().startswith('efi/boot/'):
                 failures.append(path)
         for path in sorted(set(esp_after) - set(state['esp'])):
@@ -942,7 +942,7 @@ def check(args):
                 for name in files:
                     path = os.path.join(folder, name)
                     rel = os.path.relpath(path, esp)
-                    if rel.lower().startswith(('efi/microsoft', 'efi/hop', 'efi/boot/bootx64')):
+                    if rel.lower().startswith(('efi/microsoft', 'efi/roomie', 'efi/boot/bootx64')):
                         continue
                     if name.endswith('.cfg'):
                         with open(path, errors='replace') as f:
@@ -995,7 +995,7 @@ def inspect_root(system, failures, stage):
             failures.append('no graphical target in the installed system\'s journal')
     else:
         note('No persistent journal')
-    markers = os.path.join(system, 'var/lib/hop-marker')
+    markers = os.path.join(system, 'var/lib/roomie-marker')
     # Each start from the disk leaves one, so starting again after the renumbering leaves a second.
     if stage == 'renumbered' and not os.path.exists(os.path.join(markers, 'boot-2.txt')):
         note('No second marker: it did not start again after the renumbering')

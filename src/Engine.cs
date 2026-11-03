@@ -9,7 +9,7 @@ using System.Management.Automation.Runspaces;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace Hop
+namespace Roomie
 {
     public sealed class Distro
     {
@@ -22,7 +22,7 @@ namespace Hop
         public bool SecureBootOff;      // can't start with Secure Boot on
         public bool FullDisk;           // shown to work replacing Windows
         public bool WindowsDiskOnly;    // its steps are only for the disk Windows is on
-        public int MinGB;               // the least its installer accepts, if more than hop's own least
+        public int MinGB;               // the least its installer accepts, if more than roomie's own least
         public string Refused;          // why it can't go next to Windows or on a second disk
         public System.Drawing.Color Color;
     }
@@ -85,13 +85,13 @@ namespace Hop
         public string OtherName;        // another Linux on this PC, such as Pond
         public int OtherGB;
         public bool OtherOnWindowsDisk;
-        public string[] OtherKept;      // startup entries hop can't tie to it, which stay
+        public string[] OtherKept;      // startup entries roomie can't tie to it, which stay
         public string[] OtherPartitions;   // everything Remove deletes
         public string OtherSelection;      // the same, for checking nothing changed before it does
         public List<DriveChoice> Drives;
         public List<DownloadDrive> DownloadDrives;
         public string RoomLetter;       // the drive Make room is working on
-        public string RoomNotice;       // something about Make room to say as hop opens, once
+        public string RoomNotice;       // something about Make room to say as roomie opens, once
         public string StateLetter;      // the drive a setup took its space from, if it took any
         public bool StateDiskMissing;   // that setup's disk isn't connected
         public string[] Leftovers;      // what Clean up would delete, in words
@@ -209,8 +209,8 @@ namespace Hop
         {
             var assembly = typeof(Engine).Assembly;
             var modules = assembly.GetManifestResourceNames()
-                .Where(name => name.StartsWith("Hop.Engine.") && name.EndsWith(".ps1"))
-                .OrderBy(name => name == "Hop.Engine.Common.ps1" ? 0 : 1).ThenBy(name => name, StringComparer.Ordinal);
+                .Where(name => name.StartsWith("Roomie.Engine.") && name.EndsWith(".ps1"))
+                .OrderBy(name => name == "Roomie.Engine.Common.ps1" ? 0 : 1).ThenBy(name => name, StringComparer.Ordinal);
             var script = new StringBuilder();
             foreach (var name in modules)
                 using (var reader = new StreamReader(assembly.GetManifestResourceStream(name)))

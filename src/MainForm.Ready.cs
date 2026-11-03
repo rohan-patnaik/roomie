@@ -3,9 +3,9 @@ using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     sealed partial class MainForm
     {
@@ -30,13 +30,13 @@ namespace Hop
             {
                 new[] { new Run { Text = prepared.Name, Color = Ink, Logo = Logo(prepared.Logo) }, Run.Gray("is ready.") },
             }, installSteps.FullDisk
-                ? "Nothing has been erased yet. Restart to open its installer, which erases the disk when you choose that. Until then, Undo changes removes what hop added."
+                ? "Nothing has been erased yet. Restart to open its installer, which erases the disk when you choose that. Until then, Undo changes removes what roomie added."
                 : "Restart to open its installer. These are the choices to make there.", Secondary, steps, installSteps.Notes.Length > 1 ? 24 : 40);
             Footer("Undo changes", () => ShowUndo(() => _ = ShowReadyAsync()), "Restart now", () => _ = RestartIntoInstallerAsync(),
                 "Later", Close, Secondary);
         }
 
-        /// <summary>hop restarted the PC for the installer, and here is Windows again.</summary>
+        /// <summary>roomie restarted the PC for the installer, and here is Windows again.</summary>
         async Task ShowCameBackAsync()
         {
             int held = HoldScreen();
@@ -72,7 +72,7 @@ namespace Hop
 
         Task RestartIntoBiosAsync() => RestartAsync(engine.RestartIntoFirmwareAsync, "Restart yourself and tap Delete, F2 or F10 while the PC starts.");
 
-        /// <summary>Windows closes hop as it restarts. If that's cancelled, the buttons have to come back.</summary>
+        /// <summary>Windows closes roomie as it restarts. If that's cancelled, the buttons have to come back.</summary>
         async Task RestartAsync(Func<Task> restart, string doItYourself)
         {
             int shown = screen;
@@ -109,13 +109,13 @@ namespace Hop
             Footer(null, null, "Remove the installer", () => RemoveChanges(true), "Later", Close);
         }
 
-        /// <summary>A partition can come from an install that failed, and a good install can lose its startup entry, so hop doesn't guess.</summary>
+        /// <summary>A partition can come from an install that failed, and a good install can lose its startup entry, so roomie doesn't guess.</summary>
         void ShowUnsure()
         {
             Arrange(new[]
             {
                 new[] { new Run { Text = prepared.Name, Color = Ink, Logo = Logo(prepared.Logo) }, Run.Gray("may not be finished.") },
-            }, "hop found a new Linux partition, but no startup entry for it. If the installer finished, choose Remove the installer. If it didn't, click Try again.", Secondary, null, 0);
+            }, "roomie found a new Linux partition, but no startup entry for it. If the installer finished, choose Remove the installer. If it didn't, click Try again.", Secondary, null, 0);
             Footer("Undo changes", () => ShowUndo(ShowUnsure), "Try again", () => _ = RestartIntoInstallerAsync(), "Remove the installer", () => RemoveChanges(true), Secondary);
         }
 
@@ -125,7 +125,7 @@ namespace Hop
         {
             removeAll.Selected = removeInstaller.Selected = false;
             removeAll.Enabled = removeInstaller.Enabled = true;
-            Arrange(new[] { new[] { Run.Gray("Remove"), Run.Black("hop's changes") } },
+            Arrange(new[] { new[] { Run.Gray("Remove"), Run.Black("roomie's changes") } },
                 "Choose what's true for this PC.", Secondary, removeAll, 32);
             Footer("Back", goBack, "Remove", null);
         }
@@ -139,7 +139,7 @@ namespace Hop
             onPrimary = () => RemoveChanges(installerOnly);
         }
 
-        /// <summary>Measures the drive the space came from now and afterwards, because hop forgets which one it was.</summary>
+        /// <summary>Measures the drive the space came from now and afterwards, because roomie forgets which one it was.</summary>
         void RemoveChanges(bool installerOnly) => _ = RemoveChangesAsync(installerOnly);
 
         async Task RemoveChangesAsync(bool installerOnly)
@@ -165,13 +165,13 @@ namespace Hop
 
         void ShowBlocked(string message)
         {
-            Arrange(new[] { new[] { Run.Black("hop can't continue.") } }, message, Secondary, null, 0);
+            Arrange(new[] { new[] { Run.Black("roomie can't continue.") } }, message, Secondary, null, 0);
             if (engine != null) Footer(ReportLink, () => _ = CopyReportAsync(), "Close", Close);
             else Footer(null, null, "Close", Close);
         }
 
         const string ReportLink = "Report this on GitHub";
-        const string NewIssueUrl = "https://github.com/Arjun-Ingole/hop/issues/new?template=bug_report.yml";
+        const string NewIssueUrl = "https://github.com/Arjun-Ingole/roomie/issues/new?template=bug_report.yml";
 
         /// <summary>The PC, the disk layout, the startup menu and the log, ready to paste into an issue. Nothing is sent: the person pastes it, and can read it first.</summary>
         async Task CopyReportAsync()
@@ -194,7 +194,7 @@ namespace Hop
             }
         }
 
-        /// <summary>Through Explorer, so the browser doesn't run as administrator like hop.</summary>
+        /// <summary>Through Explorer, so the browser doesn't run as administrator like roomie.</summary>
         static bool OpenNewIssue()
         {
             try { System.Diagnostics.Process.Start("explorer.exe", NewIssueUrl); return true; }

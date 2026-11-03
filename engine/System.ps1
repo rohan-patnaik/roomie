@@ -1,16 +1,16 @@
-# What stops hop on this PC whichever drive is chosen.
+# What stops roomie on this PC whichever drive is chosen.
 function Get-PcBlockers {
     if (-not (Test-Uefi)) {
-        'This PC starts in the old "Legacy BIOS" mode. hop only works on UEFI PCs.'
+        'This PC starts in the old "Legacy BIOS" mode. roomie only works on UEFI PCs.'
         return
     }
     if ((Get-CimInstance Win32_Processor | Select-Object -First 1).Architecture -eq 12) {
-        'This PC has an ARM processor. The systems hop installs are built for Intel and AMD processors.'
+        'This PC has an ARM processor. The systems roomie installs are built for Intel and AMD processors.'
         return
     }
 }
 
-# What makes hop refuse to use C:, or to run at all, with the reason in plain words.
+# What makes roomie refuse to use C:, or to run at all, with the reason in plain words.
 function Get-Blockers {
     $pc = @(Get-PcBlockers)
     if ($pc.Count) { return $pc }
@@ -18,9 +18,9 @@ function Get-Blockers {
     Get-DriveBlocker (Get-Disk -Number $c.DiskNumber) $c -Windows
 }
 
-function Test-Uefi { [Hop.Firmware]::IsUefi() }
+function Test-Uefi { [Roomie.Firmware]::IsUefi() }
 
-# A problem with C: only stops hop when there's no other drive to use.
+# A problem with C: only stops roomie when there's no other drive to use.
 function Test-System {
     $blockers = @(Get-Blockers)
     if (-not $blockers.Count) { return }
@@ -37,27 +37,27 @@ function Get-StorageControllers {
     try { @(Get-CimInstance Win32_SCSIController -ErrorAction SilentlyContinue) + @(Get-CimInstance Win32_IDEController -ErrorAction SilentlyContinue) | ForEach-Object { $_.Name } } catch { @() }
 }
 
-# Things hop can go ahead with, but that are worth checking first. ** marks emphasis.
+# Things roomie can go ahead with, but that are worth checking first. ** marks emphasis.
 function Get-Warnings([string]$Target) {
     $battery = Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($battery -and $battery.BatteryStatus -eq 1) {
         "**Plug in the charger.** This PC is on battery ($($battery.EstimatedChargeRemaining)%), and losing power while the disk is changing could stop Windows starting."
     }
     if (-not (Test-BootNextSticks)) {
-        "**This PC's firmware refused a test change to its startup menu.** hop can still set up the installer, but you may need to start it yourself with $(Get-BootMenuKey) as the PC powers on."
+        "**This PC's firmware refused a test change to its startup menu.** roomie can still set up the installer, but you may need to start it yourself with $(Get-BootMenuKey) as the PC powers on."
     }
     if ((Get-Disk -Number (Get-WindowsPartition).DiskNumber).BusType -eq 'RAID' -or (Test-RaidController @(Get-StorageControllers))) {
         '**The drive is in RAID or Intel RST mode.** Most Linux installers can''t see a drive set up this way. Windows also needs care to switch to AHCI in the BIOS, so look up the steps for this PC before continuing.'
     }
     foreach ($other in @(Get-OtherInstallers)) {
-        if ($other.Usb) { "**Unplug $($other.Name).** It holds a Linux installer, and the PC could start that one instead of the one hop makes." }
+        if ($other.Usb) { "**Unplug $($other.Name).** It holds a Linux installer, and the PC could start that one instead of the one roomie makes." }
         else { "**$($other.Name) also holds a Linux installer.** The PC could start that one instead. Delete it in Disk Management if you don't need it." }
     }
     if (Test-RestartPending) {
         '**Windows is waiting to restart for an update.** Restart and let it finish first. Otherwise it could be interrupted when the PC starts the installer.'
     }
     if (Test-BitLockerOn) {
-        "**Drive $env:SystemDrive is encrypted with BitLocker.** hop pauses it for three restarts. Make sure you have the recovery key first, at account.microsoft.com/devices/recoverykey."
+        "**Drive $env:SystemDrive is encrypted with BitLocker.** roomie pauses it for three restarts. Make sure you have the recovery key first, at account.microsoft.com/devices/recoverykey."
     }
     if ($Target) {
         $place = Resolve-Target $Target
@@ -65,7 +65,7 @@ function Get-Warnings([string]$Target) {
             '**Linux goes on a second drive.** If the PC stops at a **grub>** prompt when it restarts, turn off **Fast Boot** in the BIOS, because it can hide a second drive. Hold the power button to get back to Windows.'
         }
         if ($place.Kind -eq 'volume' -and (Get-PartitionSignature $place.Partition) -eq 'bitlocker') {
-            "**Drive $(Get-LetterOf $place.Partition): is encrypted with BitLocker.** hop can shrink it while it's unlocked, and Linux won't be able to read it. Make sure you have its recovery key first."
+            "**Drive $(Get-LetterOf $place.Partition): is encrypted with BitLocker.** roomie can shrink it while it's unlocked, and Linux won't be able to read it. Make sure you have its recovery key first."
         }
     }
     $memory = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
@@ -110,7 +110,7 @@ function Suspend-BitLockerForSetup {
     $false
 }
 
-# hop can restart many times, and turning off Secure Boot makes BitLocker ask for the
+# roomie can restart many times, and turning off Secure Boot makes BitLocker ask for the
 # recovery key unless it's paused at that moment. So each restart starts a fresh count.
 function Suspend-BitLockerForRestart($State) {
     if (Test-BitLockerOn) {

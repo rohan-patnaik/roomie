@@ -5,9 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     sealed partial class MainForm
     {
@@ -18,7 +18,7 @@ namespace Hop
 
         const string WindowsLetter = "C";
 
-        string roomLetter;  // Make room has run on this drive, and its settings go back on when hop closes
+        string roomLetter;  // Make room has run on this drive, and its settings go back on when roomie closes
 
         bool roomMade => roomLetter != null;
 
@@ -66,7 +66,7 @@ namespace Hop
             return other ?? usual;
         }
 
-        /// <summary>What hop can fall back on if it can't list the drives: the same C: as ever.</summary>
+        /// <summary>What roomie can fall back on if it can't list the drives: the same C: as ever.</summary>
         DriveChoice WindowsDrive => startup.Drives.FirstOrDefault(d => d.IsWindows) ?? startup.WindowsFallback;
 
         /// <summary>C: as ever, unless Make room is part way through elsewhere, or C: can't be used at all.</summary>
@@ -151,11 +151,11 @@ namespace Hop
             else if (refused)
                 noteText = selected.Refused;
             else if (secureBootStops)
-                noteText = $"{system.Name} doesn't start with Secure Boot on. Turn it off in this PC's BIOS, which hop can take you to, or pick another system.";
+                noteText = $"{system.Name} doesn't start with Secure Boot on. Turn it off in this PC's BIOS, which roomie can take you to, or pick another system.";
             else if (secondDiskStops)
-                noteText = $"hop hasn't got {system.Name} to finish on a second disk yet. Choose a drive on the disk Windows is on, or another system.";
+                noteText = $"roomie hasn't got {system.Name} to finish on a second disk yet. Choose a drive on the disk Windows is on, or another system.";
             else if (unmeasured)
-                noteText = $"hop couldn't work out how much room {target.InSentence} can give up. {measureError} {(otherDrive ? "Choose another drive, or open hop again." : "Open hop again.")}";
+                noteText = $"roomie couldn't work out how much room {target.InSentence} can give up. {measureError} {(otherDrive ? "Choose another drive, or open roomie again." : "Open roomie again.")}";
             else if (stuck)
                 noteText = StuckNote(better);
             else if (!enoughSpace && better != null)
@@ -163,7 +163,7 @@ namespace Hop
             else if (!enoughSpace && target.IsFreeSpace)
                 noteText = $"This free space is about {MinLinuxGB - MaxLinuxGB} GB too small. Choose another drive.";
             else if (!enoughSpace)
-                noteText = $"{target.Title} needs about {MinLinuxGB - MaxLinuxGB} GB more free space. Delete some files or empty the Recycle Bin, then open hop again.{(target.IsWindows && startup.BitLockerOn ? " BitLocker is on for this drive, so have your recovery key ready." : "")}";
+                noteText = $"{target.Title} needs about {MinLinuxGB - MaxLinuxGB} GB more free space. Delete some files or empty the Recycle Bin, then open roomie again.{(target.IsWindows && startup.BitLockerOn ? " BitLocker is on for this drive, so have your recovery key ready." : "")}";
             else if (isoPath != null)
                 noteText = $"Your file, {Path.GetFileName(isoPath)}. Nothing on your disk changes until you click Install.";
             else
@@ -173,7 +173,7 @@ namespace Hop
                 noteText = $"{system.Name}{(system.Version != null ? " " + system.Version : "")}, downloaded from {system.Source}{saved}. Nothing on your disk changes until you click Install.";
             }
 
-            // Nothing has gone wrong yet if hop can still clear the way, so it doesn't read as an error.
+            // Nothing has gone wrong yet if roomie can still clear the way, so it doesn't read as an error.
             bool calm = (enoughSpace || (stuck && (!RoomMadeHere || target.BlockerKind == "restore"))) && !systemStops;
             ConfigureDrive(stuck ? DriveMode.Stuck : DriveMode.Edit, system);
             Arrange(new[]
@@ -237,21 +237,21 @@ namespace Hop
         {
             int release = Math.Max(0, target.UsableGB);
             if (roomFailed)
-                return "Make room couldn't move files after the restart, and hop put your settings back. You can try it again.";
+                return "Make room couldn't move files after the restart, and roomie put your settings back. You can try it again.";
             if (MovingUnfinished)
-                return $"Windows stopped before it finished moving files, so hop can use {release} GB for now. Moving them again may free more.";
+                return $"Windows stopped before it finished moving files, so roomie can use {release} GB for now. Moving them again may free more.";
             if (!RoomMadeHere)
                 return better == null
-                    ? $"{target.Title} has room, but Windows can't release it yet. hop can try to clear what's in the way."
+                    ? $"{target.Title} has room, but Windows can't release it yet. roomie can try to clear what's in the way."
                     : $"{target.Title} has room, but Windows can't release it yet. Make room tries to clear what's in the way, or use {better.InSentence}, which has {(better.Estimated ? "about " : "")}{better.UsableGB} GB to spare.";
             if (target.BlockerKind == "restore")
-                return $"hop can use {release} GB. Restore points on {target.InSentence} are stopping Windows releasing more.";
+                return $"roomie can use {release} GB. Restore points on {target.InSentence} are stopping Windows releasing more.";
             if (target.BlockerKind == "file" && target.ShrinkBlocker != null)
-                return $"hop can use {release} GB. It couldn't move {target.Letter}:{target.ShrinkBlocker}, which is near the end of the drive. If a game or app uses it, close that or move it to another drive, then click Make room again.";
+                return $"roomie can use {release} GB. It couldn't move {target.Letter}:{target.ShrinkBlocker}, which is near the end of the drive. If a game or app uses it, close that or move it to another drive, then click Make room again.";
             string blocker = target.BlockerKind == "ntfs" ? "Windows' own file system data, near the end of the drive," : target.ShrinkBlocker ?? "Something on the drive";
             string bitLocker = target.IsWindows && startup.BitLockerOn ? " BitLocker is on for this drive." : "";
             string instead = MaxLinuxGB >= MinLinuxGB ? "" : startup.Drives.Any(d => d.Id != target.Id) ? " Choose another drive." : " Windows can't shrink it past that, so Linux needs a second disk.";
-            return $"hop made what room it could, and can use {release} GB. {blocker} limits the rest.{instead}{bitLocker}";
+            return $"roomie made what room it could, and can use {release} GB. {blocker} limits the rest.{instead}{bitLocker}";
         }
 
         // --- Choosing a drive -------------------------------------------------------------
@@ -339,7 +339,7 @@ namespace Hop
 
             steps.Set(plan.Steps, plan.Notes.Skip(1).ToArray());
             Arrange(new[] { new[] { Run.Gray("Turn off"), Run.Black("Secure Boot") } },
-                "It's a setting in this PC's BIOS, so hop can't change it for you. Windows and your files aren't affected.", Secondary, steps, 24);
+                "It's a setting in this PC's BIOS, so roomie can't change it for you. Windows and your files aren't affected.", Secondary, steps, 24);
             Footer(plan.Notes.FirstOrDefault(), null, "Restart to BIOS", () => _ = RestartToBiosAsync(), "Back", ShowChoose);
         }
 
@@ -359,7 +359,7 @@ namespace Hop
             ConfigureDrive(DriveMode.Stuck, Current);
             steps.Set(plan.Steps, plan.Notes.Skip(1).ToArray());
             Arrange(new[] { new[] { Run.Black($"{target.StuckGB} GB"), Run.Gray($"is stuck on {title}") } },
-                $"Windows can only shrink {title} as far as the last file it can't move. hop can try to clear the way.", Secondary, drive, 24);
+                $"Windows can only shrink {title} as far as the last file it can't move. roomie can try to clear the way.", Secondary, drive, 24);
             PlaceSteps(drive.Bottom + S(24));
             steps.Visible = true;
             Footer(plan.Notes.FirstOrDefault(), null, plan.Restart ? "Make room and restart" : "Make room", () => _ = MakeRoomAsync(), "Back", ShowChoose);
@@ -372,7 +372,7 @@ namespace Hop
             roomLetter = null;   // the engine puts back any earlier run before it starts
             try
             {
-                // The restart is on its way, and Windows closes hop. Only another drive gets past this.
+                // The restart is on its way, and Windows closes roomie. Only another drive gets past this.
                 if (await engine.StartMakeRoomAsync(target.Letter))
                 {
                     await WaitForRoomRestartAsync();
@@ -390,7 +390,7 @@ namespace Hop
             }
         }
 
-        /// <summary>Windows closes hop as it restarts. If that's cancelled, hop mustn't say "Restarting" for good.</summary>
+        /// <summary>Windows closes roomie as it restarts. If that's cancelled, roomie mustn't say "Restarting" for good.</summary>
         async Task WaitForRoomRestartAsync()
         {
             await Task.Delay(RoomRestartWaitSeconds * 1000);
@@ -400,9 +400,9 @@ namespace Hop
 
         void ShowRoomRestartStopped(string problem)
         {
-            roomLetter = target.Letter;   // so closing hop now puts its settings back
+            roomLetter = target.Letter;   // so closing roomie now puts its settings back
             Arrange(new[] { new[] { Run.Gray("This PC"), Run.Black("didn't restart.") } },
-                problem ?? "Something stopped Windows restarting, so hop hasn't finished making room. Save your work and restart, or go back and hop puts its settings back.",
+                problem ?? "Something stopped Windows restarting, so roomie hasn't finished making room. Save your work and restart, or go back and roomie puts its settings back.",
                 problem == null ? Secondary : Danger, null, 0);
             Footer("Back", () => _ = CancelRoomRestartAsync(), "Restart now", () => _ = RetryRoomRestartAsync());
         }
@@ -527,19 +527,19 @@ namespace Hop
             int held = HoldScreen();
             string[] warnings;
             try { warnings = await engine.GetWarningsAsync(place); }
-            catch (Exception ex) { warnings = new[] { $"**hop couldn't finish checking this PC.** {Describe(ex)}" }; }
+            catch (Exception ex) { warnings = new[] { $"**roomie couldn't finish checking this PC.** {Describe(ex)}" }; }
             if (!ReleaseScreen(held)) return;
             if (warnings.Length == 0) { next(); return; }
 
             steps.Set(warnings, null);
             Arrange(new[] { new[] { Run.Gray("Before you"), Run.Black("start") } },
-                "hop can go ahead, but check these first.", Secondary, steps, 32);
+                "roomie can go ahead, but check these first.", Secondary, steps, 32);
             Footer("Back", ShowChoose, "Continue", next);
             primary.Focus();
         }
 
         // --- Replacing Windows ------------------------------------------------------------
-        // Nothing changes on the PC until the last of these, and hop never erases anything: it
+        // Nothing changes on the PC until the last of these, and roomie never erases anything: it
         // makes the usual installer, and the Linux installer erases the disk if told to there.
 
         bool FullDiskOffered => selected != null && selected.FullDisk && isoPath == null;
@@ -589,7 +589,7 @@ namespace Hop
             const string word = "ERASE";
             var system = Current;
             Arrange(new[] { new[] { Run.Gray("Type"), Run.Black(word), Run.Gray("to confirm") } },
-                $"hop will set up {system.Name} to erase Windows and every file on {DiskOf(plan)}. They can't be recovered.{StopsNote(plan)}", Danger, eraseWord, 28);
+                $"roomie will set up {system.Name} to erase Windows and every file on {DiskOf(plan)}. They can't be recovered.{StopsNote(plan)}", Danger, eraseWord, 28);
             eraseWord.Font = Theme.Font(15);
             eraseWord.Text = "";
             onEraseWord = () => primary.Enabled = eraseWord.Text == word;
@@ -627,10 +627,10 @@ namespace Hop
             // Free space can't shrink anything, and the engine stops if it's too small. A download could still need more than this.
             string unless = isoPath == null && !target.IsFreeSpace ? $", unless the installer turns out bigger than {InstallerGB} GB" : "";
             string room = shrink == 0
-                ? $"hop will use about {linuxGB + installer} GB of free space, so {keeps}{unless}. It copies the installer there"
+                ? $"roomie will use about {linuxGB + installer} GB of free space, so {keeps}{unless}. It copies the installer there"
                 : target.TailFreeGB > 0
-                    ? $"hop will use {target.TailFreeGB} GB of free space and shrink {title} by about {shrink} GB, copy the installer there"
-                    : $"hop will shrink {title} by about {shrink} GB, copy the installer there";
+                    ? $"roomie will use {target.TailFreeGB} GB of free space and shrink {title} by about {shrink} GB, copy the installer there"
+                    : $"roomie will shrink {title} by about {shrink} GB, copy the installer there";
             return room + " and add it to the startup menu. Keep the charger connected until it finishes.";
         }
     }

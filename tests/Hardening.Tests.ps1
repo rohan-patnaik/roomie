@@ -6,7 +6,7 @@ BeforeDiscovery {
 }
 
 BeforeAll {
-    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithHop
+    . (Join-Path $PSScriptRoot 'Load-Engine.ps1') -WithRoomie
     Mock Write-Log { }
 
     # Windows lets an administrator hand something to the Users group, which stands in for an ordinary user.
@@ -20,28 +20,28 @@ BeforeAll {
     }
 }
 
-Describe 'hop''s folder' {
+Describe 'roomie''s folder' {
     BeforeEach {
         $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
     }
     It 'is made so that only administrators and SYSTEM can write there' -Skip:(-not $elevated) {
-        [Hop.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
+        [Roomie.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
         (Get-Acl -LiteralPath $folder).AreAccessRulesProtected | Should -BeTrue
         Get-Writers $folder | Should -Be 'S-1-5-18,S-1-5-32-544'
     }
     It 'is not made when it is only being checked' {
-        [Hop.StateFolder]::Protect($folder, $false) | Should -BeNullOrEmpty
+        [Roomie.StateFolder]::Protect($folder, $false) | Should -BeNullOrEmpty
         Test-Path -LiteralPath $folder | Should -BeFalse
     }
     It 'takes over the folder an earlier build left, keeping what is in it' -Skip:(-not $elevated) {
         New-Folder "$folder\logs" | Out-Null
         Set-Content -LiteralPath "$folder\state.json" -Value '{"Distro":"Ubuntu"}'
-        Set-Content -LiteralPath "$folder\logs\hop.log" -Value 'a line'
+        Set-Content -LiteralPath "$folder\logs\roomie.log" -Value 'a line'
         Set-OwnedByAdmins $folder
         (Get-Acl -LiteralPath $folder).AreAccessRulesProtected | Should -BeFalse
-        [Hop.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
+        [Roomie.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
         Get-Content -LiteralPath "$folder\state.json" -Raw | Should -BeLike '*Ubuntu*'
-        Test-Path -LiteralPath "$folder\logs\hop.log" | Should -BeTrue
+        Test-Path -LiteralPath "$folder\logs\roomie.log" | Should -BeTrue
         Get-Writers $folder | Should -Be 'S-1-5-18,S-1-5-32-544'
         Get-Writers "$folder\state.json" | Should -Be 'S-1-5-18,S-1-5-32-544'
     }
@@ -51,7 +51,7 @@ Describe 'hop''s folder' {
         Set-Content -LiteralPath "$folder\state.json" -Value 'kept'
         Set-OwnedByAdmins $folder
         Set-OwnedByUsers "$folder\make-room.json"
-        @([Hop.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
+        @([Roomie.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
         Test-Path -LiteralPath "$folder\make-room.json" | Should -BeFalse
         Test-Path -LiteralPath "$folder\state.json" | Should -BeTrue
         @(Get-ChildItem -LiteralPath $TestDrive -Filter "$(Split-Path $folder -Leaf)-moved-*").Count | Should -Be 1
@@ -61,14 +61,14 @@ Describe 'hop''s folder' {
         Set-Content -LiteralPath "$folder\state.json.tmp" -Value 'x'
         Set-OwnedByAdmins $folder
         Set-OwnedByUsers "$folder\state.json.tmp"
-        [void][Hop.StateFolder]::Protect($folder, $true)
+        [void][Roomie.StateFolder]::Protect($folder, $true)
         Test-Path -LiteralPath "$folder\state.json.tmp" | Should -BeFalse
     }
     It 'moves aside the whole folder when an ordinary user made it, and makes a new one' -Skip:(-not $elevated) {
         New-Folder $folder | Out-Null
         Set-Content -LiteralPath "$folder\make-room.json" -Value 'planted'
         Set-OwnedByUsers $folder
-        @([Hop.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
+        @([Roomie.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
         Test-Path -LiteralPath "$folder\make-room.json" | Should -BeFalse
         Get-Writers $folder | Should -Be 'S-1-5-18,S-1-5-32-544'
     }
@@ -77,7 +77,7 @@ Describe 'hop''s folder' {
         Set-Content -LiteralPath "$target\keep.txt" -Value 'keep'
         $before = Get-Writers $target
         & cmd.exe /c mklink /J $folder $target | Out-Null
-        [void][Hop.StateFolder]::Protect($folder, $true)
+        [void][Roomie.StateFolder]::Protect($folder, $true)
         (Get-Item -LiteralPath $folder -Force).Attributes -band [IO.FileAttributes]::ReparsePoint | Should -Be 0
         Test-Path -LiteralPath "$target\keep.txt" | Should -BeTrue
         Get-Writers $target | Should -Be $before
@@ -89,32 +89,32 @@ Describe 'hop''s folder' {
         $before = Get-Writers $target
         Set-OwnedByAdmins $folder
         & cmd.exe /c mklink /J "$folder\logs" $target | Out-Null
-        @([Hop.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
+        @([Roomie.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
         Test-Path -LiteralPath "$folder\logs" | Should -BeFalse
         Test-Path -LiteralPath "$target\keep.txt" | Should -BeTrue
         Get-Writers $target | Should -Be $before
     }
     It 'moves aside a file with the folder''s name' -Skip:(-not $elevated) {
         Set-Content -LiteralPath $folder -Value 'in the way'
-        @([Hop.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
+        @([Roomie.StateFolder]::Protect($folder, $true)).Count | Should -Be 1
         (Get-Item -LiteralPath $folder -Force).PSIsContainer | Should -BeTrue
     }
     It 'has nothing to do the second time' -Skip:(-not $elevated) {
-        [void][Hop.StateFolder]::Protect($folder, $true)
-        [Hop.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
+        [void][Roomie.StateFolder]::Protect($folder, $true)
+        [Roomie.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
     }
-    It 'leaves hop''s own files alone once it is protected, with UAC off too, where they are the account''s' -Skip:(-not $elevated) {
-        [void][Hop.StateFolder]::Protect($folder, $true)
+    It 'leaves roomie''s own files alone once it is protected, with UAC off too, where they are the account''s' -Skip:(-not $elevated) {
+        [void][Roomie.StateFolder]::Protect($folder, $true)
         Set-Content -LiteralPath "$folder\state.json" -Value 'kept'
         Set-OwnedByUsers "$folder\state.json"
-        [Hop.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
+        [Roomie.StateFolder]::Protect($folder, $true) | Should -BeNullOrEmpty
         Test-Path -LiteralPath "$folder\state.json" | Should -BeTrue
     }
-    It 'does not count the account hop runs as, whose programs need not be elevated' -Skip:(-not $elevated) {
+    It 'does not count the account roomie runs as, whose programs need not be elevated' -Skip:(-not $elevated) {
         $file = Join-Path $TestDrive "mine-$([guid]::NewGuid().ToString('N'))"
         Set-Content -LiteralPath $file -Value 'x'
         & icacls.exe $file /setowner ([Security.Principal.WindowsIdentity]::GetCurrent().Name) | Out-Null
-        [Hop.StateFolder]::IsTrusted($file) | Should -BeFalse
+        [Roomie.StateFolder]::IsTrusted($file) | Should -BeFalse
     }
     It 'ignores the old state file when an ordinary user made it' -Skip:(-not $elevated) {
         New-Folder $folder | Out-Null
@@ -133,7 +133,7 @@ Describe 'Writing a state file' {
         $folder = New-Folder (Join-Path $TestDrive ([guid]::NewGuid().ToString('N')))
         $path = "$folder\state.json"
     }
-    It 'makes a file hop can read, and leaves nothing else' {
+    It 'makes a file roomie can read, and leaves nothing else' {
         Write-StateFile $path '{"A":"é"}'
         (Get-Content -LiteralPath $path -Raw | ConvertFrom-Json).A | Should -Be 'é'
         @(Get-ChildItem -LiteralPath $folder -Force).Name | Should -Be 'state.json'
@@ -162,20 +162,20 @@ Describe 'Writing a state file' {
 }
 
 Describe 'The restart copy' {
-    It 'is new every time, and never the folder hop is running from' -Skip:(-not $elevated) {
+    It 'is new every time, and never the folder roomie is running from' -Skip:(-not $elevated) {
         $ProgramData = New-Folder "$TestDrive\data"
         $one = Get-RestartCopy
         $two = Get-RestartCopy
         $one | Should -Not -Be $two
-        Split-Path $one -Parent | Should -Not -Be ([Hop.RestartCopy]::OwnFolder())
-        [Hop.RestartCopy]::IsCopyFolder((Split-Path $one -Parent), $ProgramData) | Should -BeTrue
+        Split-Path $one -Parent | Should -Not -Be ([Roomie.RestartCopy]::OwnFolder())
+        [Roomie.RestartCopy]::IsCopyFolder((Split-Path $one -Parent), $ProgramData) | Should -BeTrue
     }
     It 'goes after the tasks use a new one, along with one from an earlier try' {
         $RoomPath = "$TestDrive\room-copy.json"
         Remove-Item $RoomPath -ErrorAction SilentlyContinue
         Save-RoomState ([pscustomobject]@{ Phase = 'restarting'; CopyFolder = 'C:\old' })
         $script:calls = @()
-        Mock Get-RestartCopy { 'C:\new\hop.exe' }
+        Mock Get-RestartCopy { 'C:\new\roomie.exe' }
         Mock Set-RoomTasks { $script:calls += 'tasks' }
         Mock Get-ScheduledTask { [pscustomobject]@{ TaskName = $TaskName } }
         Mock Remove-ItemProperty { }
@@ -187,29 +187,29 @@ Describe 'The restart copy' {
 }
 
 Describe 'Telling a real restart copy from a folder with its name' {
-    It 'takes one hop made' -Skip:(-not $elevated) {
+    It 'takes one roomie made' -Skip:(-not $elevated) {
         $parent = New-Folder "$TestDrive\parent1"
-        $copy = Split-Path ([Hop.RestartCopy]::Create($parent)) -Parent
-        [Hop.RestartCopy]::IsCopyFolder($copy, $parent) | Should -BeTrue
-        [Hop.RestartCopy]::IsCopyFolder($copy, "$parent\") | Should -BeTrue
+        $copy = Split-Path ([Roomie.RestartCopy]::Create($parent)) -Parent
+        [Roomie.RestartCopy]::IsCopyFolder($copy, $parent) | Should -BeTrue
+        [Roomie.RestartCopy]::IsCopyFolder($copy, "$parent\") | Should -BeTrue
     }
     It 'refuses the name anywhere else' -Skip:(-not $elevated) {
         $parent = New-Folder "$TestDrive\parent2"
-        $copy = Split-Path ([Hop.RestartCopy]::Create($parent)) -Parent
-        [Hop.RestartCopy]::IsCopyFolder($copy, "$TestDrive\elsewhere") | Should -BeFalse
+        $copy = Split-Path ([Roomie.RestartCopy]::Create($parent)) -Parent
+        [Roomie.RestartCopy]::IsCopyFolder($copy, "$TestDrive\elsewhere") | Should -BeFalse
     }
     It 'refuses another name in the right place' {
         $parent = New-Folder "$TestDrive\parent3"
-        [Hop.RestartCopy]::IsCopyFolder((New-Folder "$parent\other"), $parent) | Should -BeFalse
+        [Roomie.RestartCopy]::IsCopyFolder((New-Folder "$parent\other"), $parent) | Should -BeFalse
     }
     It 'refuses one an ordinary user owns' -Skip:(-not $elevated) {
         $parent = New-Folder "$TestDrive\parent4"
-        $folder = New-Folder "$parent\hop-restart-x"
+        $folder = New-Folder "$parent\roomie-restart-x"
         Set-OwnedByUsers $folder
-        [Hop.RestartCopy]::IsCopyFolder($folder, $parent) | Should -BeFalse
+        [Roomie.RestartCopy]::IsCopyFolder($folder, $parent) | Should -BeFalse
     }
     It 'refuses one that is not there' {
-        [Hop.RestartCopy]::IsCopyFolder("$TestDrive\hop-restart-gone", $TestDrive) | Should -BeFalse
+        [Roomie.RestartCopy]::IsCopyFolder("$TestDrive\roomie-restart-gone", $TestDrive) | Should -BeFalse
     }
 }
 
@@ -345,7 +345,7 @@ Describe 'Putting Make room back' {
         Test-Path -LiteralPath $RoomPath | Should -BeFalse
         Should -Invoke Unregister-RunAfterRestart -Times 1
     }
-    It 'never throws for a failed restore, so it can''t stop hop opening' {
+    It 'never throws for a failed restore, so it can''t stop roomie opening' {
         Start-MakeRoom
         Mock Test-HibernationOn { $false }
         Mock Restore-Paging { throw 'no' }
@@ -378,7 +378,7 @@ Describe 'Putting Make room back' {
             (Get-Content -LiteralPath $RoomPath -Raw).Trim() | Should -Be '{"Phase":"resta'
             Should -Invoke Set-Hibernation -Times 0
         }
-        It 'does not stop hop opening' {
+        It 'does not stop roomie opening' {
             Get-RoomPhase | Should -BeNullOrEmpty
         }
         It 'counts valid text that says nothing as damaged too' {
@@ -388,7 +388,7 @@ Describe 'Putting Make room back' {
     }
 }
 
-Describe 'Telling someone about Make room as hop opens' {
+Describe 'Telling someone about Make room as roomie opens' {
     BeforeEach {
         $script:RoomPath = Join-Path $TestDrive 'notice.json'
         Remove-Item "$script:RoomPath*" -ErrorAction SilentlyContinue
@@ -398,7 +398,7 @@ Describe 'Telling someone about Make room as hop opens' {
     It 'says nothing when all is well' {
         Get-RoomNotice | Should -BeNullOrEmpty
     }
-    It 'stops reopening hop for a damaged record, and says so' {
+    It 'stops reopening roomie for a damaged record, and says so' {
         Set-Content -LiteralPath $RoomPath -Value 'null'
         Get-RoomNotice | Should -BeLike "*can't read what Make room turned off*"
         Should -Invoke Unregister-ResumeTask -Times 1
@@ -423,7 +423,7 @@ Describe 'Undo with Make room''s settings still off' {
         Mock Get-BcdEntries { }
         Mock Get-FirmwareEntries { }
         Mock Use-Esp { }
-        Mock Get-HopPartitions { }
+        Mock Get-RoomiePartitions { }
         Mock Get-RecordedPartitions { }
         Mock Get-SpaceOwner { }
         Mock Test-LinuxInstalled { $false }
@@ -448,7 +448,7 @@ Describe 'Removing startup entries' {
         Mock Get-FirmwareEntries { 1, 2 }
         Mock Remove-FirmwareEntry { if ($Number -eq 1) { throw 'firmware says no' } }
         Mock Use-Esp { }
-        Mock Get-HopPartitions { [pscustomobject]@{ Label = 'HOPINSTALL'; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]160GB } } }
+        Mock Get-RoomiePartitions { [pscustomobject]@{ Label = 'ROOMIEINST'; Partition = [pscustomobject]@{ DiskNumber = 0; Offset = [int64]160GB } } }
         Mock Get-RecordedPartitions { }
         Mock Get-SpaceOwner { }
         Mock Remove-PartitionAt { }
@@ -469,13 +469,13 @@ Describe 'Removing startup entries' {
 }
 
 Describe 'Room on the EFI partition' {
-    It 'counts the loader hop is about to replace, and an older name for it' {
+    It 'counts the loader roomie is about to replace, and an older name for it' {
         $root = New-Folder "$TestDrive\esp1"
-        New-Folder "$root\EFI\hop\sub" | Out-Null
-        New-Folder "$root\EFI\linuxhop" | Out-Null
+        New-Folder "$root\EFI\roomie\sub" | Out-Null
+        New-Folder "$root\EFI\linuxroomie" | Out-Null
         New-Folder "$root\EFI\other" | Out-Null
-        [IO.File]::WriteAllBytes("$root\EFI\hop\sub\a.efi", (New-Object byte[] 100))
-        [IO.File]::WriteAllBytes("$root\EFI\linuxhop\b.efi", (New-Object byte[] 20))
+        [IO.File]::WriteAllBytes("$root\EFI\roomie\sub\a.efi", (New-Object byte[] 100))
+        [IO.File]::WriteAllBytes("$root\EFI\linuxroomie\b.efi", (New-Object byte[] 20))
         [IO.File]::WriteAllBytes("$root\EFI\other\c.efi", (New-Object byte[] 999))
         Get-OwnLoaderBytes $root | Should -Be 120
     }
@@ -484,7 +484,7 @@ Describe 'Room on the EFI partition' {
     }
     It 'does not say too full because of it' {
         $source = New-Folder "$TestDrive\esp3"
-        Set-Content -LiteralPath "$source\BOOTX64.EFI" -Value 'hop'
+        Set-Content -LiteralPath "$source\BOOTX64.EFI" -Value 'roomie'
         $root = [IO.Path]::GetPathRoot("$TestDrive")
         $free = ([IO.DriveInfo]$root).AvailableFreeSpace
         $linuxMB = [int]($free / 1MB) + 10
@@ -616,7 +616,7 @@ Describe 'The real diskpart' {
     It 'reads commands from its input, here only listing disks' -Skip:(-not $elevated) {
         Invoke-Diskpart @('list disk', 'exit') | Should -Match 'Disk 0'
     }
-    It 'shows where a partition starts, as hop checks before deleting with it' -Skip:(-not $elevated) {
+    It 'shows where a partition starts, as roomie checks before deleting with it' -Skip:(-not $elevated) {
         $c = Get-Partition -DriveLetter $env:SystemDrive.TrimEnd(':')
         Invoke-Diskpart @("select disk $($c.DiskNumber)", "select partition $($c.PartitionNumber)", 'detail partition', 'exit') | Should -Match "(?<![0-9])$([int64]$c.Offset)(?![0-9])"
     }
@@ -664,7 +664,7 @@ Describe 'What a crash leaves' {
             Mock Get-BcdEntries { }
             Mock Get-FirmwareEntries { }
             Mock Use-Esp { }
-            Mock Get-HopPartitions { }
+            Mock Get-RoomiePartitions { }
             Mock Get-RecordedPartitions { }
             Mock Test-LinuxInstalled { $false }
             Mock Get-SpaceOwner { [pscustomobject]@{ Windows = $true } }
@@ -735,9 +735,9 @@ Describe 'A restart that fails' {
     }
 }
 
-Describe 'The lock on running hop' {
+Describe 'The lock on running roomie' {
     It 'lets administrators and SYSTEM open it, whichever of them made it' -Skip:(-not $elevated) {
-        $method = [Hop.StateFolder].Assembly.GetType('Hop.Program').GetMethod('OpenInstanceLock', [Reflection.BindingFlags]'NonPublic,Static')
+        $method = [Roomie.StateFolder].Assembly.GetType('Roomie.Program').GetMethod('OpenInstanceLock', [Reflection.BindingFlags]'NonPublic,Static')
         $arguments = @($false)
         $lock = $method.Invoke($null, $arguments)
         try {
@@ -749,10 +749,10 @@ Describe 'The lock on running hop' {
 
 Describe 'Make room''s steps' {
     BeforeEach { Mock Test-PagingFileOn { $true }; Mock Test-OpensAgainByItself { $true } }
-    It 'says to open hop again when the task will not do it for them' {
+    It 'says to open roomie again when the task will not do it for them' {
         Mock Test-EnoughMemoryWithoutPaging { $true }
         Mock Test-OpensAgainByItself { $false }
-        (Get-MakeRoomSteps '').Steps -join ' ' | Should -BeLike '*Open hop again within 20 minutes*'
+        (Get-MakeRoomSteps '').Steps -join ' ' | Should -BeLike '*Open roomie again within 20 minutes*'
     }
     It 'warns when memory keeps the paging file on' {
         Mock Test-EnoughMemoryWithoutPaging { $false }
@@ -766,7 +766,7 @@ Describe 'Make room''s steps' {
             "On drive $env:SystemDrive turns off **hibernation** and clears the **change journal**."
             "On drive $env:SystemDrive turns off the **paging file**."
             'Restarts this PC, opens again, and moves what''s left out of the way.'
-            'Turns everything back on once Linux has its space, or when you close hop.')
+            'Turns everything back on once Linux has its space, or when you close roomie.')
         $steps.Notes | Should -Be @('Save your work first. Your files aren''t touched.')
     }
     It 'leave out the paging file on C: with little memory, and still restart' {
@@ -784,7 +784,7 @@ Describe 'Make room''s steps' {
         $steps.Steps | Should -Be @(
             'On drive Y: clears the **change journal**.'
             'Moves files out of the way, which can take 15 minutes or more.'
-            'Turns everything back on once Linux has its space, or when you close hop.')
+            'Turns everything back on once Linux has its space, or when you close roomie.')
         $steps.Notes | Should -Be @('Your files aren''t touched, and this PC doesn''t restart.')
     }
     It 'restart for another drive with a paging file' {

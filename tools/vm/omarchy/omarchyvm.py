@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Installs Omarchy next to a stand-in Windows, on a disk laid out as hop leaves one, in QEMU with OVMF.
+"""Installs Omarchy next to a stand-in Windows, on a disk laid out as roomie leaves one, in QEMU with OVMF.
 
-The disk gets a 100 MB EFI partition, an NTFS "C:", FAT32 HOPINSTALL and exFAT HOPLIVE, sized and filled as hop
+The disk gets a 100 MB EFI partition, an NTFS "C:", FAT32 ROOMIEINST and exFAT ROOMIELIVE, sized and filled as roomie
 does it, then free space. prepare.ps1 runs the engine's own Update-BootConfig and Copy-EspLoader on it. The firmware
-then starts hop's loader through Boot0042 and BootNext, as hop writes them. Keys go in through QEMU, and the screen
+then starts roomie's loader through Boot0042 and BootNext, as roomie writes them. Keys go in through QEMU, and the screen
 comes back from /dev/vcsu1 over a root shell on the serial port, which this test adds to the live system's menu.
 
     omarchyvm.py prepare --iso omarchy.iso       lay out and fill the disk, and write the startup entries
@@ -37,9 +37,9 @@ OVMF_CODE = '/usr/share/OVMF/OVMF_CODE_4M.fd'
 OVMF_VARS = '/usr/share/OVMF/OVMF_VARS_4M.fd'
 DISK_GB = 80
 FREE_GB = 40
-USER = 'hop'
-PASSWORD = 'hopvm-test-1'
-# Added after hop's own edits, for this test only: a root shell on the serial port, to read the screen with.
+USER = 'roomie'
+PASSWORD = 'roomievm-test-1'
+# Added after roomie's own edits, for this test only: a root shell on the serial port, to read the screen with.
 TEST_ARGS = 'systemd.debug_shell=ttyS0'
 
 SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
@@ -111,7 +111,7 @@ def tree_hashes(root):
 def partition_hashes(loop):
     # Replacing Windows leaves fewer partitions than there were.
     return {name: sha256_of(f'{loop}p{number}') if os.path.exists(f'{loop}p{number}') else None
-            for number, name in ((2, 'C:'), (3, 'HOPINSTALL'), (4, 'HOPLIVE'))}
+            for number, name in ((2, 'C:'), (3, 'ROOMIEINST'), (4, 'ROOMIELIVE'))}
 
 
 def gpt_entry(number):
@@ -124,7 +124,7 @@ def gpt_entry(number):
 
 
 def load_option_path(number, first, size, guid, path):
-    """The device path hop's Firmware.LoadOption writes: hard drive node, file path node, end."""
+    """The device path roomie's Firmware.LoadOption writes: hard drive node, file path node, end."""
     hd = struct.pack('<BBHIQQ', 0x04, 0x01, 42, number, first, size) + uuid.UUID(guid).bytes_le + bytes([0x02, 0x02])
     name = (path + '\0').encode('utf-16-le')
     return hd + struct.pack('<BBH', 0x04, 0x04, 4 + len(name)) + name + bytes([0x7F, 0xFF, 0x04, 0x00])
@@ -136,14 +136,14 @@ def write_vars(first, size, guid):
     shutil.copyfile(OVMF_VARS, VARS)
     store = autodetect.open_varstore(VARS)
     variables = store.get_varlist()
-    # A stand-in for Windows first, which the firmware can't start, then hop's entry, as Register-Installer adds it.
+    # A stand-in for Windows first, which the firmware can't start, then roomie's entry, as Register-Installer adds it.
     variables.set_boot_entry(0x0000, 'Windows Boot Manager', devpath.DevicePath(load_option_path(1, first, size, guid, r'\EFI\Microsoft\Boot\bootmgfw.efi')))
     variables.append_boot_order(0x0000)
-    variables.set_boot_entry(0x0042, 'Omarchy installer (hop)', devpath.DevicePath(load_option_path(1, first, size, guid, r'\EFI\hop\BOOTX64.EFI')))
+    variables.set_boot_entry(0x0042, 'Omarchy installer (roomie)', devpath.DevicePath(load_option_path(1, first, size, guid, r'\EFI\roomie\BOOTX64.EFI')))
     variables.append_boot_order(0x0042)
     variables.set_boot_next(0x0042)
     store.write_varstore(VARS, variables)
-    note('Startup entries: Boot0000 "Windows Boot Manager" (a stand-in), Boot0042 "Omarchy installer (hop)" at \\EFI\\hop\\BOOTX64.EFI, BootNext 0042')
+    note('Startup entries: Boot0000 "Windows Boot Manager" (a stand-in), Boot0042 "Omarchy installer (roomie)" at \\EFI\\roomie\\BOOTX64.EFI, BootNext 0042')
 
 
 def print_vars(name):
@@ -158,12 +158,12 @@ def prepare(args):
     iso = mount(args.iso, os.path.join(WORK, 'iso'), '-o', 'loop,ro')
     sizes = json.loads(run('pwsh', '-NoProfile', '-File', os.path.join(HERE, 'prepare.ps1'), 'sizes', iso, capture=True))
     log(json.dumps(sizes, indent=1))
-    note(f'ISO {os.path.basename(args.iso)}: HOPINSTALL {sizes["InstallerGB"]} GB for {sizes["Bytes"]} bytes, '
-         f'HOPLIVE {sizes["LiveGB"]} GB for {sizes["LiveBytes"]} bytes: {", ".join(sizes["LiveFiles"])}')
+    note(f'ISO {os.path.basename(args.iso)}: ROOMIEINST {sizes["InstallerGB"]} GB for {sizes["Bytes"]} bytes, '
+         f'ROOMIELIVE {sizes["LiveGB"]} GB for {sizes["LiveBytes"]} bytes: {", ".join(sizes["LiveFiles"])}')
     note(f'The kernel its menu starts, as Read-Iso finds it: {sizes["Kernel"]}, there: {sizes["KernelFound"]}')
     # No kernel at all means pwsh couldn't read the menu here, which says nothing about Windows.
     if sizes['TooBig'] or sizes['Untried'] or not sizes['BootKnown'] or (sizes['Kernel'] and not sizes['KernelFound']):
-        note(f'hop would refuse this ISO: too big {sizes["TooBig"]}, untried {sizes["Untried"]}, boot known {sizes["BootKnown"]}, kernel found {sizes["KernelFound"]}')
+        note(f'roomie would refuse this ISO: too big {sizes["TooBig"]}, untried {sizes["Untried"]}, boot known {sizes["BootKnown"]}, kernel found {sizes["KernelFound"]}')
         sys.exit(1)
     note(f'Replacing Windows with this ISO would be refused as untried: {sizes["FullDiskUntried"]}')
     if args.full_disk and sizes['FullDiskUntried']:
@@ -189,8 +189,8 @@ def prepare(args):
     try:
         run('mkfs.fat', '-F', '32', '-n', 'SYSTEM', f'{loop}p1')
         run('mkntfs', '-Q', '-L', 'Windows', f'{loop}p2')
-        run('mkfs.fat', '-F', '32', '-n', 'HOPINSTALL', f'{loop}p3')
-        run('mkfs.exfat', '-L', 'HOPLIVE', f'{loop}p4')
+        run('mkfs.fat', '-F', '32', '-n', 'ROOMIEINST', f'{loop}p3')
+        run('mkfs.exfat', '-L', 'ROOMIELIVE', f'{loop}p4')
 
         # Windows' files are stand-ins, there to show whether anything changes them.
         esp = mount(f'{loop}p1', os.path.join(WORK, 'esp'))
@@ -209,7 +209,7 @@ def prepare(args):
             f.write(os.urandom(256 << 20))
         run('umount', windows)
 
-        # What Copy-Installer and Copy-LiveFiles copy: every file Windows can see, the live ones on HOPLIVE.
+        # What Copy-Installer and Copy-LiveFiles copy: every file Windows can see, the live ones on ROOMIELIVE.
         installer = mount(f'{loop}p3', os.path.join(WORK, 'installer'))
         second = mount(f'{loop}p4', os.path.join(WORK, 'live'))
         copied = 0
@@ -230,17 +230,17 @@ def prepare(args):
         # The engine's own edits, as Install-Linux and Register-Installer make them, and its loader on the EFI partition.
         run('pwsh', '-NoProfile', '-File', os.path.join(HERE, 'prepare.ps1'), 'boot', installer, esp, *(['-FullDisk'] if args.full_disk else []))
         menu = os.path.join(installer, 'boot/grub/grub.cfg')
-        shutil.copyfile(menu, os.path.join(OUT, 'grub-hop.cfg'))
+        shutil.copyfile(menu, os.path.join(OUT, 'grub-roomie.cfg'))
         with open(menu, encoding='latin-1') as f:
             text = f.read()
-        hop_lines = [line.strip() for line in text.splitlines() if re.match(r'\s*linux\s', line)]
-        note('hop\'s menu line: ' + hop_lines[0])
+        roomie_lines = [line.strip() for line in text.splitlines() if re.match(r'\s*linux\s', line)]
+        note('roomie\'s menu line: ' + roomie_lines[0])
         text = re.sub(r'(?m)^(\s*linux\s.*)$', lambda m: m.group(1) + ' ' + TEST_ARGS, text)
         with open(menu, 'w', encoding='latin-1') as f:
             f.write(text)
-        with open(os.path.join(esp, 'EFI/hop/grub.cfg')) as f:
-            note('hop\'s grub.cfg on the EFI partition: ' + ' | '.join(f.read().splitlines()))
-        run('ls', '-la', os.path.join(esp, 'EFI/hop'), os.path.join(second, 'arch/x86_64'))
+        with open(os.path.join(esp, 'EFI/roomie/grub.cfg')) as f:
+            note('roomie\'s grub.cfg on the EFI partition: ' + ' | '.join(f.read().splitlines()))
+        run('ls', '-la', os.path.join(esp, 'EFI/roomie'), os.path.join(second, 'arch/x86_64'))
         run('df', '-h', installer, second, esp)
         for folder in (esp, installer, second):
             run('umount', folder)
@@ -283,7 +283,7 @@ class Vm:
                 '-device', 'qemu-xhci,id=xhci', '-device', 'usb-kbd,bus=xhci.0',
                 # No bootindex: the firmware goes by BootNext and BootOrder, as a PC does.
                 '-drive', f'file={DISK},if=none,id=os,format=raw,cache=unsafe,aio=threads',
-                '-device', 'nvme,drive=os,serial=HOP0001',
+                '-device', 'nvme,drive=os,serial=ROOMIE0001',
                 '-chardev', f'socket,id=ser0,path={self.serial_path},server=on,wait=off,logfile={OUT}/serial.log,logappend=on',
                 '-serial', 'chardev:ser0',
                 '-qmp', f'unix:{self.qmp_path},server=on,wait=off', *extra]
@@ -431,7 +431,7 @@ def live_checks(vm, when):
     for command in ('cat /proc/cmdline',
                     'systemctl status kernel-command-line.service --no-pager -l | head -n 20',
                     'findmnt -no SOURCE /run/archiso/bootmnt; echo "findmnt bootmnt exit $?"',
-                    'findmnt -R /run/archiso; findmnt /run/hop',
+                    'findmnt -R /run/archiso; findmnt /run/roomie',
                     'ls -l /run/archiso/bootmnt/arch/x86_64/',
                     'lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS',
                     'free -m',
@@ -609,7 +609,7 @@ def install_checks(vm):
                     'parted -ms /dev/nvme0n1 unit MiB print',
                     'lsblk -o NAME,SIZE,FSTYPE,LABEL,PARTLABEL,MOUNTPOINTS',
                     'efibootmgr -v',
-                    'findmnt -R /run/archiso; findmnt /run/hop',
+                    'findmnt -R /run/archiso; findmnt /run/roomie',
                     'free -m'):
         output, status = vm.sh(command, timeout=120)
         with open(os.path.join(OUT, 'live.txt'), 'a') as f:
@@ -678,7 +678,7 @@ def check(args):
                     failures.append('no graphical target in the installed system\'s journal')
                 cmdline = re.search(r'Command line: (.*)', text)
                 if cmdline and re.search(r'systemd\.run|archisolabel|debug_shell', cmdline.group(1)):
-                    failures.append('hop\'s or the test\'s arguments reached the installed system')
+                    failures.append('roomie\'s or the test\'s arguments reached the installed system')
                 with open(os.path.join(system, 'etc/os-release')) as f:
                     note('os-release: ' + ' '.join(f.read().split()))
             finally:

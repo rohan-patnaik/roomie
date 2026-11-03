@@ -1,8 +1,8 @@
-# The engine's own code, run with pwsh on Linux for tools/vm/calamares/calamaresvm.py, so the test disk gets what hop gives a PC.
+# The engine's own code, run with pwsh on Linux for tools/vm/calamares/calamaresvm.py, so the test disk gets what roomie gives a PC.
 #   prepare.ps1 resolve <id>                                the ISO and its checksum, as Resolve-Download finds them, as JSON
 #   prepare.ps1 sizes <id> <ISO folder>                     the installer partition's size, and Read-Iso's checks that work here, as JSON
-#   prepare.ps1 boot <id> <HOPINSTALL folder> <EFI folder>  Update-BootConfig, as Install-Linux and Register-Installer run it, then Copy-EspLoader into EFI/hop
-#   prepare.ps1 steps <id> <Linux GB> <installer GB> <EFI MB>   Get-Steps, as hop shows them next to Windows, as JSON
+#   prepare.ps1 boot <id> <ROOMIEINST folder> <EFI folder>  Update-BootConfig, as Install-Linux and Register-Installer run it, then Copy-EspLoader into EFI/roomie
+#   prepare.ps1 steps <id> <Linux GB> <installer GB> <EFI MB>   Get-Steps, as roomie shows them next to Windows, as JSON
 # Read-Iso and Copy-Installer need Windows, so the sizes use the same helpers they do, on a folder.
 param([string]$Action, [string]$Id, [string]$Path, [string]$Esp, [string]$More)
 $ErrorActionPreference = 'Stop'
@@ -38,12 +38,12 @@ switch ($Action) {
         Update-BootConfig $distro $Path
         # Register-Installer runs it again.
         Update-BootConfig $distro $Path
-        Copy-EspLoader $distro (Join-Path $Path 'EFI/BOOT') (Join-Path $Esp 'EFI/hop')
+        Copy-EspLoader $distro (Join-Path $Path 'EFI/BOOT') (Join-Path $Esp 'EFI/roomie')
         $Sync.Log | ForEach-Object { Write-Host $_ }
     }
     'steps' {
         $linuxGB, $installerGB, $espMB = $More -split ',' | ForEach-Object { [int]$_ }
-        # What Windows would say about its EFI partition, and the plan hop saves.
+        # What Windows would say about its EFI partition, and the plan roomie saves.
         $script:espSize = [int64]$espMB * 1MB
         function Get-WindowsEsp { [pscustomobject]@{ Size = $script:espSize } }
         $place = [pscustomobject]@{ OnWindowsDisk = $true; Partitions = @([pscustomobject]@{ Role = 'installer'; Size = [int64]$installerGB * 1GB }) }

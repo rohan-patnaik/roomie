@@ -19,7 +19,7 @@ function Get-DiskLabel($Disk) { ($Disk.FriendlyName -replace '\s+', ' ').Trim() 
 function Get-DiskGB($Disk) { [int][math]::Round([int64]$Disk.Size / 1GB) }
 
 function Get-PartitionSignature($Partition) {
-    try { [Hop.DiskProbe]::ReadSignature($Partition.DiskNumber, [int64]$Partition.Offset) } catch { $null }
+    try { [Roomie.DiskProbe]::ReadSignature($Partition.DiskNumber, [int64]$Partition.Offset) } catch { $null }
 }
 
 function Test-HoldsWindows([string]$Letter) {
@@ -79,39 +79,39 @@ function Get-DiskAttachment($Disk) {
 # and hold neither another Windows nor Windows' recovery files. Paging files and restore points
 # don't refuse a drive: they limit how far it shrinks, which Make room deals with.
 #
-# With -Windows it's C: itself, which keeps what hop has always checked and nothing more. Its disk
+# With -Windows it's C: itself, which keeps what roomie has always checked and nothing more. Its disk
 # gets the same disk checks as C:, so an RST laptop still only gets a warning for D:.
 function Get-DriveBlocker($Disk, $Partition, [switch]$Windows) {
     $windowsDisk = $Windows -or $Disk.Number -eq (Get-WindowsPartition).DiskNumber
     $name = Get-DiskLabel $Disk
 
     if ($Disk.PartitionStyle -ne 'GPT') {
-        if ($windowsDisk) { return 'The Windows disk uses the old MBR layout. hop only works on GPT disks.' }
-        if ($Disk.PartitionStyle -eq 'RAW') { return "$name isn't set up yet. Set it up as GPT in Disk Management, then open hop again." }
-        return "$name uses the old MBR layout. hop only works on GPT disks."
+        if ($windowsDisk) { return 'The Windows disk uses the old MBR layout. roomie only works on GPT disks.' }
+        if ($Disk.PartitionStyle -eq 'RAW') { return "$name isn't set up yet. Set it up as GPT in Disk Management, then open roomie again." }
+        return "$name uses the old MBR layout. roomie only works on GPT disks."
     }
     if ($Disk.BusType -in @('File Backed Virtual', 'Spaces')) {
-        if ($windowsDisk) { return 'Windows is running from a virtual disk or Storage Spaces, which hop cannot resize.' }
-        return "$name is a virtual disk or part of Storage Spaces, which hop cannot use."
+        if ($windowsDisk) { return 'Windows is running from a virtual disk or Storage Spaces, which roomie cannot resize.' }
+        return "$name is a virtual disk or part of Storage Spaces, which roomie cannot use."
     }
     if (-not $windowsDisk) {
         if ($Disk.BusType -eq 'RAID') { return "$name is in RAID mode, which most Linux installers can't see." }
         if ($Disk.BusType -notin $InternalBusTypes) { return "$name is a USB, removable or network drive. Linux has to go on a drive inside this PC." }
         $attachment = Get-DiskAttachment $Disk
         if ($attachment -eq 'external') { return "$name can be unplugged while the PC is running, as a Thunderbolt or USB4 drive can. Linux has to go on a drive inside this PC." }
-        if ($attachment -ne 'internal') { return "hop can't tell whether $name is inside this PC or plugged in, as a Thunderbolt or USB4 drive is. Linux has to go on a drive inside this PC." }
+        if ($attachment -ne 'internal') { return "roomie can't tell whether $name is inside this PC or plugged in, as a Thunderbolt or USB4 drive is. Linux has to go on a drive inside this PC." }
     }
     if (-not $Windows) {
-        if ($Disk.IsOffline -eq $true) { return "$name is offline. Bring it online in Disk Management, then open hop again." }
+        if ($Disk.IsOffline -eq $true) { return "$name is offline. Bring it online in Disk Management, then open roomie again." }
         if ($Disk.IsReadOnly -eq $true) { return "$name is read-only." }
-        if ($Disk.IsClustered -eq $true) { return "$name belongs to a cluster, which hop cannot use." }
+        if ($Disk.IsClustered -eq $true) { return "$name belongs to a cluster, which roomie cannot use." }
         if ($Disk.HealthStatus -in @('Warning', 'Unhealthy')) { return "Windows reports a problem with $name. Check it before putting Linux on it." }
 
         $partitions = @(Get-Partition -DiskNumber $Disk.Number -ErrorAction SilentlyContinue)
         if (@($partitions | Where-Object { $_.GptType -in $DynamicDiskTypes }).Count) { return "$name is a dynamic disk, which Linux installers can't use." }
         if (-not $windowsDisk) {
             foreach ($other in $partitions) {
-                if (Test-HoldsWindows (Get-LetterOf $other)) { return "$name has another copy of Windows on it. hop leaves that drive alone." }
+                if (Test-HoldsWindows (Get-LetterOf $other)) { return "$name has another copy of Windows on it. roomie leaves that drive alone." }
             }
             if (@(Get-LinuxPartitions $partitions).Count) { return "$name already has Linux on it. Remove that first." }
         }
@@ -121,8 +121,8 @@ function Get-DriveBlocker($Disk, $Partition, [switch]$Windows) {
     if ($Windows) {
         $volume = Get-Volume -DriveLetter $env:SystemDrive.TrimEnd(':')
         if ($volume.FileSystemType -ne 'NTFS') { return "Drive $env:SystemDrive uses $($volume.FileSystemType). Windows can only shrink NTFS drives." }
-        if ($volume.HealthStatus -in @('Warning', 'Unhealthy')) { return "Windows reports a problem with drive $env:SystemDrive. Run chkdsk $env:SystemDrive /f in an administrator terminal, restart, and open hop again." }
-        if (Test-BitLockerChanging $env:SystemDrive.TrimEnd(':')) { return "Drive $env:SystemDrive is being encrypted or decrypted by BitLocker. Wait for that to finish, then open hop again." }
+        if ($volume.HealthStatus -in @('Warning', 'Unhealthy')) { return "Windows reports a problem with drive $env:SystemDrive. Run chkdsk $env:SystemDrive /f in an administrator terminal, restart, and open roomie again." }
+        if (Test-BitLockerChanging $env:SystemDrive.TrimEnd(':')) { return "Drive $env:SystemDrive is being encrypted or decrypted by BitLocker. Wait for that to finish, then open roomie again." }
         return
     }
 
@@ -133,12 +133,12 @@ function Get-DriveBlocker($Disk, $Partition, [switch]$Windows) {
     $volume = try { $Partition | Get-Volume -ErrorAction SilentlyContinue } catch { $null }
     # Windows can't see inside a locked BitLocker drive, so it shows as having no file system.
     if ($volume.FileSystemType -ne 'NTFS' -and (Get-PartitionSignature $Partition) -eq 'bitlocker') {
-        return "$drive is locked with BitLocker. Unlock it in File Explorer, then open hop again."
+        return "$drive is locked with BitLocker. Unlock it in File Explorer, then open roomie again."
     }
     if (-not $letter) { return "$drive has no drive letter." }
     if (Test-BitLockerChanging $letter) { return "$drive is being encrypted or decrypted by BitLocker. Wait for that to finish." }
     if ($volume.FileSystemType -ne 'NTFS') { return "$drive uses $(if ($volume.FileSystemType) { $volume.FileSystemType } else { 'an unknown format' }). Windows can only shrink NTFS drives." }
-    if ($volume.HealthStatus -in @('Warning', 'Unhealthy')) { return "Windows reports a problem with drive $letter`:. Run chkdsk $letter`: /f in an administrator terminal, then open hop again." }
+    if ($volume.HealthStatus -in @('Warning', 'Unhealthy')) { return "Windows reports a problem with drive $letter`:. Run chkdsk $letter`: /f in an administrator terminal, then open roomie again." }
     if (Test-HoldsWindows $letter) { return "$drive has another copy of Windows on it." }
     if (Test-Path -LiteralPath "$letter`:\Recovery\WindowsRE\winre.wim") { return "$drive holds Windows' recovery files." }
 }
@@ -225,7 +225,7 @@ function Get-DriveTargets {
 # The real figures for one place, for showing once it's chosen.
 function Get-DriveSpace([string]$Target) {
     $row = @(Get-DriveTargets) | Where-Object Id -eq $Target | Select-Object -First 1
-    if (-not $row) { throw "That drive isn't there any more. Open hop again." }
+    if (-not $row) { throw "That drive isn't there any more. Open roomie again." }
     if ($row.Blocker -or $row.Kind -ne 'volume') { return $row }
     $space = Get-SpaceInfo $Target
     $row.UsableGB = $space.UsableGB
@@ -244,15 +244,15 @@ function Resolve-Target([string]$Target) {
     if (-not $Target) { return [pscustomobject]@{ Kind = 'volume'; IsWindows = $true; Partition = Get-WindowsPartition; Disk = $null } }
     $parts = $Target -split ':'
     $disk = Get-Disk | Where-Object Guid -eq $parts[1] | Select-Object -First 1
-    if (-not $disk) { throw "That drive isn't there any more. Open hop again." }
+    if (-not $disk) { throw "That drive isn't there any more. Open roomie again." }
     if ($parts[0] -eq 'volume') {
         $partition = Get-PartitionAt $disk.Number ([int64]$parts[2])
-        if (-not $partition) { throw "That drive isn't there any more. Open hop again." }
+        if (-not $partition) { throw "That drive isn't there any more. Open roomie again." }
         return [pscustomobject]@{ Kind = 'volume'; IsWindows = $false; Partition = $partition; Disk = $disk }
     }
     $partitions = @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue)
     $gap = @(Get-DiskGaps $disk $partitions) | Where-Object { [int64]$_.Offset -eq [int64]$parts[2] } | Select-Object -First 1
-    if (-not $gap) { throw "That free space isn't there any more. Open hop again." }
+    if (-not $gap) { throw "That free space isn't there any more. Open roomie again." }
     # Shaped like a volume of no size, so the plan treats it as free space after one.
     $partition = [pscustomobject]@{ DiskNumber = $disk.Number; PartitionNumber = 0; Offset = [int64]$gap.Offset; Size = [int64]0 }
     [pscustomobject]@{ Kind = 'gap'; IsWindows = $false; Partition = $partition; Disk = $disk; Gap = $gap }
@@ -270,11 +270,11 @@ function Assert-DriveUsable([string]$Target) {
     if ($reason) { throw $reason }
 }
 
-# hop keeps its state and logs on C: whichever drive Linux goes on, and a state file that can't be
+# roomie keeps its state and logs on C: whichever drive Linux goes on, and a state file that can't be
 # written is a setup that can't be undone. It only takes a little, but a truly full C: hasn't got it.
 function Assert-StateRoom {
     $free = ([IO.DriveInfo][IO.Path]::GetPathRoot($StateDir)).AvailableFreeSpace
-    if ($free -lt 50MB) { throw "Drive $($StateDir.Substring(0, 2)) is completely full, and hop needs a little room there to keep track of what it does. Free up 50 MB and try again. Linux can still go on another drive." }
+    if ($free -lt 50MB) { throw "Drive $($StateDir.Substring(0, 2)) is completely full, and roomie needs a little room there to keep track of what it does. Free up 50 MB and try again. Linux can still go on another drive." }
 }
 
 # Asking Windows how far a volume can shrink has no limit of its own, and takes
@@ -302,9 +302,9 @@ function Get-SupportedSize($Partition) {
     }
 }
 
-# Disks hop could have used. Labels on a USB drive mean nothing here, because it could have
+# Disks roomie could have used. Labels on a USB drive mean nothing here, because it could have
 # come from another PC. Only the checks in this file decide what's used for a new install.
-function Get-HopDisks {
+function Get-RoomieDisks {
     $windowsDisk = (Get-WindowsPartition).DiskNumber
     @(Get-Disk | Where-Object { $_.Number -eq $windowsDisk -or $_.BusType -in $InternalBusTypes })
 }
@@ -318,7 +318,7 @@ function Get-StateDisk($State) {
     (Get-WindowsPartition).DiskNumber
 }
 
-# False when the installer's easy option wouldn't use hop's space: Ubuntu's picks the largest free
+# False when the installer's easy option wouldn't use roomie's space: Ubuntu's picks the largest free
 # space and Mint's the biggest, on any disk. Called once the partitions exist, so what's left free
 # beside them counts too.
 function Test-AlongsideFindsLinux($Plan) {
@@ -350,7 +350,7 @@ function Get-DownloadDrives {
 
 # --- Linux left on another disk ----------------------------------------------
 # The Windows disk is always looked at for another Linux. Other disks are only looked at once
-# hop has put Linux there: an ext4 disk of someone's files is not for offering to delete.
+# roomie has put Linux there: an ext4 disk of someone's files is not for offering to delete.
 
 $LinuxDisksPath = Join-Path $StateDir 'linux-disks.json'
 

@@ -1,5 +1,5 @@
 name: Something went wrong
-description: hop failed, or the PC did something unexpected
+description: roomie failed, or the PC did something unexpected
 labels: [bug]
 body:
   - type: textarea
@@ -14,7 +14,7 @@ body:
     attributes:
       label: How far did it get?
       options:
-        - It wouldn't start or showed "hop can't continue"
+        - It wouldn't start or showed "roomie can't continue"
         - The download failed
         - Preparing failed (making room or copying)
         - The PC came back to Windows after restarting
@@ -33,9 +33,9 @@ body:
   - type: textarea
     id: report
     attributes:
-      label: Bug report from hop
+      label: Bug report from roomie
       description: >
         On a failure screen, click "Copy a bug report" and paste it here. It lists the PC model, the
         disk layout, the startup menu and the log, with your user and computer names taken out.
-        Otherwise attach the newest file from C:\ProgramData\hop\logs. Please read it before posting.
+        Otherwise attach the newest file from C:\ProgramData\roomie\logs. Please read it before posting.
       render: text

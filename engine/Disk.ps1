@@ -57,7 +57,7 @@ function Get-StuckGB([int64]$FreeBytes, $Space, [int64]$Reserve = $WindowsReserv
     [int][math]::Max(0, $spareGB - [math]::Max(0, $shrinkGB))
 }
 
-$ShrinkAdvice = "open hop again and click Make room, which tries to clear what's in the way."
+$ShrinkAdvice = "open roomie again and click Make room, which tries to clear what's in the way."
 
 # $LiveGB is the second partition, straight after the installer, for a system whose live image FAT32 can't hold.
 function Get-Plan([int]$LinuxGB, [int]$InstallerGB, [string]$Target, [int]$LiveGB = 0) {
@@ -119,12 +119,12 @@ function Get-DriveLetter($Partition) {
 # by these, as nvme0n1p6 and (hd0,gpt6), and Windows closes the gap when it removes one, so every later one moves down.
 function Get-GptNumbers([int]$Disk) {
     $sector = [int64](Get-Disk -Number $Disk).LogicalSectorSize
-    $header = [Hop.DiskProbe]::ReadHead($Disk, $sector)
+    $header = [Roomie.DiskProbe]::ReadHead($Disk, $sector)
     if ([Text.Encoding]::ASCII.GetString($header, 0, 8) -cne 'EFI PART') { throw 'There is no GPT on this disk.' }
     $first = [BitConverter]::ToInt64($header, 72)
     $count = [BitConverter]::ToUInt32($header, 80)
     $size = [BitConverter]::ToUInt32($header, 84)
-    $table = [Hop.DiskProbe]::ReadHead($Disk, $first * $sector)
+    $table = [Roomie.DiskProbe]::ReadHead($Disk, $first * $sector)
     $numbers = @{}
     for ($i = 0; $i -lt $count -and ($i + 1) * $size -le $table.Length; $i++) {
         $used = $false
@@ -184,7 +184,7 @@ function New-RecordedPartition($Plan, $State, [string]$Role, [int64]$Offset, [in
 # On some PCs a new partition starts offline, and formatting it then fails with just "Invalid Parameter".
 function Set-PartitionOnline($Partition) {
     if (-not $Partition.IsOffline) { return $Partition }
-    Write-Log "Partition $($Partition.PartitionNumber) started offline, so hop is bringing it online."
+    Write-Log "Partition $($Partition.PartitionNumber) started offline, so roomie is bringing it online."
     Set-Partition -DiskNumber $Partition.DiskNumber -PartitionNumber $Partition.PartitionNumber -IsOffline $false
     Get-Partition -DiskNumber $Partition.DiskNumber -PartitionNumber $Partition.PartitionNumber
 }

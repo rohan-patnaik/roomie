@@ -64,7 +64,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~\.nuget\packages
-          key: nuget-${{ hashFiles('Hop.csproj') }}
+          key: nuget-${{ hashFiles('Roomie.csproj') }}
           restore-keys: nuget-
 
       - name: Build
@@ -91,8 +91,8 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: hop
-          path: bin/Release/hop.exe
+          name: roomie
+          path: bin/Release/roomie.exe
 
       - name: Moving system files, on a real NTFS volume
         shell: powershell

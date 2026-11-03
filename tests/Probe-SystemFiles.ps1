@@ -1,18 +1,18 @@
 <#
     Puts $Mft::$BITMAP near the end of a real NTFS volume on a throwaway virtual disk, the way it stops
-    Windows shrinking a drive on some PCs, then checks hop moves it, Windows can shrink again, and the
+    Windows shrinking a drive on some PCs, then checks roomie moves it, Windows can shrink again, and the
     file system is still sound. Not a Pester test because it changes disks. Only run it on a disposable
     Windows machine, as administrator, after a build:
 
         powershell -File tests\Probe-SystemFiles.ps1
 #>
-param([string]$Folder = (Join-Path $env:TEMP 'hop-probe-files'))
+param([string]$Folder = (Join-Path $env:TEMP 'roomie-probe-files'))
 
 $root = Split-Path $PSScriptRoot -Parent
 $Sync = [hashtable]::Synchronized(@{ Log = [Collections.ArrayList]::Synchronized((New-Object Collections.ArrayList)); Version = 'probe' })
 . (Join-Path $root 'engine\Common.ps1')
 foreach ($module in Get-ChildItem (Join-Path $root 'engine\*.ps1') | Where-Object Name -ne 'Common.ps1') { . $module.FullName }
-[void][Reflection.Assembly]::LoadFrom((Join-Path $root 'bin\Release\hop.exe'))
+[void][Reflection.Assembly]::LoadFrom((Join-Path $root 'bin\Release\roomie.exe'))
 $ErrorActionPreference = 'Stop'
 $stream = '$Mft::$BITMAP'
 $failed = 0
@@ -33,20 +33,20 @@ try {
     1..2000 | ForEach-Object { Set-Content "$room\file$_.txt" "contents $_" }
 
     # An ordinary file, as a game's data file can be. Windows moves a file like this itself when it shrinks, so one
-    # only limits a shrink when something keeps it where it is. What this shows is that hop moving one is safe.
+    # only limits a shrink when something keeps it where it is. What this shows is that roomie moving one is safe.
     $data = "$room\Games\content.bin"
     New-Item -ItemType Directory "$room\Games" -Force | Out-Null
     $bytes = New-Object byte[] (200MB); (New-Object Random 7).NextBytes($bytes); [IO.File]::WriteAllBytes($data, $bytes)
     $dataHash = (Get-FileHash $data -Algorithm SHA256).Hash
-    $up = [Hop.NtfsMove]::MoveToEnd($letter, '\Games\content.bin', 0.97)
+    $up = [Roomie.NtfsMove]::MoveToEnd($letter, '\Games\content.bin', 0.97)
     Check 'the file moved to the end of the drive' ($up -gt 0) $up
-    $down = [Hop.NtfsMove]::MoveDown($letter, '\Games\content.bin', 0.5, 60)
-    Check 'hop moves it back down' ($down -ge $up) "$down of $up"
+    $down = [Roomie.NtfsMove]::MoveDown($letter, '\Games\content.bin', 0.5, 60)
+    Check 'roomie moves it back down' ($down -ge $up) "$down of $up"
     Check 'the file is the same' ((Get-FileHash $data -Algorithm SHA256).Hash -eq $dataHash) ''
 
     $sizeBefore = (Get-PartitionSupportedSize -DriveLetter $letter).SizeMin
     Write-Output "Can shrink to $([math]::Round($sizeBefore / 1GB, 2)) GB on a new volume."
-    $up = [Hop.NtfsMove]::MoveToEnd($letter, $stream, 0.97)
+    $up = [Roomie.NtfsMove]::MoveToEnd($letter, $stream, 0.97)
     Check 'the bitmap moved to the end of the drive' ($up -gt 0) $up
     $stuck = (Get-PartitionSupportedSize -DriveLetter $letter).SizeMin
     Write-Output "Can shrink to $([math]::Round($stuck / 1GB, 2)) GB with it there."
@@ -54,9 +54,9 @@ try {
     $blocker = Get-ShrinkBlocker $partition
     Write-Output "Windows names: $blocker"
     Check 'Windows names it' ($blocker -like '*$Mft::$BITMAP*') $blocker
-    Check 'hop knows it can move it' ([bool](Test-MovableSystemFile $blocker)) $blocker
+    Check 'roomie knows it can move it' ([bool](Test-MovableSystemFile $blocker)) $blocker
 
-    Check 'hop moves what Windows names' ([bool](Move-SystemFiles $room $partition)) (($Sync.Log | Select-Object -Last 3) -join ' / ')
+    Check 'roomie moves what Windows names' ([bool](Move-SystemFiles $room $partition)) (($Sync.Log | Select-Object -Last 3) -join ' / ')
     $after = (Get-PartitionSupportedSize -DriveLetter $letter).SizeMin
     Write-Output "Can shrink to $([math]::Round($after / 1GB, 2)) GB afterwards."
     Check 'the drive can shrink again' ($after -lt $partition.Size * 0.5) $after

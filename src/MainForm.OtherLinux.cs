@@ -1,9 +1,9 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using static Hop.Theme;
+using static Roomie.Theme;
 
-namespace Hop
+namespace Roomie
 {
     sealed partial class MainForm
     {
@@ -11,7 +11,7 @@ namespace Hop
 
         /// <summary>The startup entries left alone, because they may be how another system starts.</summary>
         static string KeptNote(string[] kept) => kept != null && kept.Length > 0
-            ? $" hop can't tell whether {string.Join(", ", kept)} in the startup menu belongs to this Linux, so that stays. If it's left over, it may stop at a prompt when chosen."
+            ? $" roomie can't tell whether {string.Join(", ", kept)} in the startup menu belongs to this Linux, so that stays. If it's left over, it may stop at a prompt when chosen."
             : "";
 
         void ShowRemoveOther()
@@ -70,12 +70,12 @@ namespace Hop
             {
                 string why = failed != null ? Describe(failed)
                     : looked ? "The partitions are still there, and Windows gave no reason."
-                    : "hop can't tell whether they went. Open hop again to see.";
+                    : "roomie can't tell whether they went. Open roomie again to see.";
                 Arrange(new[] { new[] { Run.Gray("Couldn't remove"), Run.Black(name) } }, why, Danger, null, 0);
                 Footer("Back", ShowChoose, "Try again", looked && startup.OtherGB > 0 ? () => _ = RemoveOtherAsync() : (Action)null);
                 return;
             }
-            string partly = failed == null ? "" : $" Its partitions are gone, but hop couldn't finish tidying up: {Describe(failed)}";
+            string partly = failed == null ? "" : $" Its partitions are gone, but roomie couldn't finish tidying up: {Describe(failed)}";
             var windows = startup.Drives.FirstOrDefault(d => d.IsWindows);
             if (onWindowsDisk && windows != null && windows.TailFreeGB > 0)
             {
@@ -117,7 +117,7 @@ namespace Hop
             }
             string why = failed != null ? Describe(failed)
                 : row != null ? $"{title} is still {row.SizeGB} GB, and Windows gave no reason."
-                : "hop can't tell whether it worked. Open hop again to see.";
+                : "roomie can't tell whether it worked. Open roomie again to see.";
             Arrange(new[] { new[] { Run.Gray("Couldn't give the space to"), Run.Black(owner) } }, why, Danger, null, 0);
             Footer(null, null, "Use it for Linux", ShowChoose, "Try again", () => _ = ExpandWindowsAsync());
         }

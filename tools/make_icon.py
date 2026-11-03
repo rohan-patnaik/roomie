@@ -1,31 +1,36 @@
-"""Draws the hop frog into assets/hop.ico and assets/brand/*.png. Needs only Python 3.
+"""Draws the roomie mark into assets/roomie.ico and assets/brand/*.png. Needs only Python 3.
 
 Run from the project root: python3 tools/make_icon.py
-The shapes match assets/brand/hop-mark.svg, on the same 100 by 100 grid.
+The shapes match assets/brand/roomie-mark.svg, on the same 100 by 100 grid: a house split into
+two rooms by a gap, the bigger one for Windows and the smaller one for Linux.
 """
 import math, struct, zlib
 
-TILE = (34, 177, 76)
-FROG = (255, 255, 255)
-MARK = (23, 166, 72)
+TILE = (43, 47, 143)        # indigo
+BIG = (255, 255, 255)       # Windows' room, on the tile
+SMALL = (255, 201, 74)      # Linux's room, on the tile
+MARK_BIG = (43, 47, 143)    # without the tile, on a light background
+MARK_SMALL = (224, 162, 27)
+
+# x, y on the 100 grid. The roof runs from (14,46) up to (50,14) and down to (86,46).
+WINDOWS_ROOM = [(14, 46), (50, 14), (58, 21.11), (58, 88), (14, 88)]
+LINUX_ROOM = [(63, 25.56), (86, 46), (86, 88), (63, 88)]
 
 
-def in_circle(x, y, cx, cy, r):
-    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
+def in_polygon(x, y, points):
+    inside = False
+    for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            inside = not inside
+    return inside
 
 
-def in_frog(x, y):
-    if in_circle(x, y, 29, 36, 19) or in_circle(x, y, 71, 36, 19):
-        return True
-    if y <= 76:
-        return ((x - 50) / 44) ** 2 + ((y - 76) / 40) ** 2 <= 1
-    if y > 86:
-        return False
-    return 16 <= x <= 84 or in_circle(x, y, 16, 76, 10) or in_circle(x, y, 84, 76, 10)
-
-
-def in_pupil(x, y, r):
-    return in_circle(x, y, 29, 36, r) or in_circle(x, y, 71, 36, r)
+def room_at(x, y):
+    if in_polygon(x, y, WINDOWS_ROOM):
+        return 'big'
+    if in_polygon(x, y, LINUX_ROOM):
+        return 'small'
+    return None
 
 
 def in_tile(x, y):
@@ -35,11 +40,7 @@ def in_tile(x, y):
 
 
 def render(size, tile=True):
-    # Small icons get a bigger frog and bigger pupils, or the eyes fill in.
-    small = size <= 32
-    scale, pupil = (0.80, 8) if small else (0.70, 6.5)
-    if not tile:
-        scale = 1
+    scale = (0.80 if size <= 32 else 0.70) if tile else 1
     samples = 6 if size < 48 else 4
     pixels = []
     for py in range(size):
@@ -51,16 +52,16 @@ def render(size, tile=True):
                     x = (px + (sx + 0.5) / samples) / size
                     y = (py + (sy + 0.5) / samples) / size
                     gx = (x - 0.5) / scale * 100 + 50
-                    gy = (y - 0.5) / scale * 100 + 51.5
-                    on_frog = in_frog(gx, gy) and not in_pupil(gx, gy, pupil)
+                    gy = (y - 0.5) / scale * 100 + 51
+                    room = room_at(gx, gy)
                     if tile:
                         if not in_tile(x, y):
                             continue
-                        color = FROG if on_frog else TILE
+                        color = BIG if room == 'big' else SMALL if room == 'small' else TILE
                     else:
-                        if not on_frog:
+                        if not room:
                             continue
-                        color = MARK
+                        color = MARK_BIG if room == 'big' else MARK_SMALL
                     acc[0] += color[0]; acc[1] += color[1]; acc[2] += color[2]; acc[3] += 1
             if acc[3]:
                 row.append((round(acc[0] / acc[3]), round(acc[1] / acc[3]), round(acc[2] / acc[3]), round(acc[3] / samples ** 2 * 255)))
@@ -104,9 +105,9 @@ def main():
         data += struct.pack('<BBBBHHII', s % 256, s % 256, 0, 0, 1, 32, len(img), offset)
         offset += len(img)
     data += b''.join(images)
-    open('assets/hop.ico', 'wb').write(data)
-    open('assets/brand/hop-icon-256.png', 'wb').write(images[-1])
-    open('assets/brand/hop-mark-64.png', 'wb').write(png(render(64, tile=False)))
+    open('assets/roomie.ico', 'wb').write(data)
+    open('assets/brand/roomie-icon-256.png', 'wb').write(images[-1])
+    open('assets/brand/roomie-mark-64.png', 'wb').write(png(render(64, tile=False)))
 
 
 main()

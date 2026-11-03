@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Hop
+namespace Roomie
 {
     static class Native
     {
@@ -12,7 +12,7 @@ namespace Hop
         public const int CS_DROPSHADOW = 0x20000;
         public const int WS_MINIMIZEBOX = 0x20000, WS_SYSMENU = 0x80000;
 
-        /// <summary>Stops the PC sleeping on its own while hop works. Holds for the UI thread that asks. The screen can still turn off.</summary>
+        /// <summary>Stops the PC sleeping on its own while roomie works. Holds for the UI thread that asks. The screen can still turn off.</summary>
         public static void KeepAwake(bool on)
         {
             try { SetThreadExecutionState(on ? EsContinuous | EsSystemRequired : EsContinuous); } catch { }

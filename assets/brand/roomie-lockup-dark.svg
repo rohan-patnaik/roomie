@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 100" role="img" aria-label="roomie">
+  <path d="M14 46L50 14L58 21.11V88H14Z" fill="#ffffff"/>
+  <path d="M63 25.56L86 46V88H63Z" fill="#ffc94a"/>
+  <text x="108" y="84" font-family="'Instrument Sans', 'Segoe UI', system-ui, sans-serif" font-size="66" font-weight="600" letter-spacing="-2" fill="#ffffff">roomie</text>
+</svg>

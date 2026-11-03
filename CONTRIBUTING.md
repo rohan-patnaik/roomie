@@ -1,19 +1,19 @@
 # Contributing
 
-hop changes people's disks and startup menus, so the bar is: it must never leave a PC worse than it
-found it. Reports from real PCs are as useful as code. If hop failed for you, please open an issue
+roomie changes people's disks and startup menus, so the bar is: it must never leave a PC worse than it
+found it. Reports from real PCs are as useful as code. If roomie failed for you, please open an issue
 with the bug report the app copies for you.
 
 ## Setup
 
-You need the [.NET SDK](https://dotnet.microsoft.com/download). It builds on any OS, but hop only
+You need the [.NET SDK](https://dotnet.microsoft.com/download). It builds on any OS, but roomie only
 runs on Windows.
 
 ```
 dotnet build -c Release
 ```
 
-The result is `bin/Release/hop.exe`. Tests need Windows PowerShell and Pester 5:
+The result is `bin/Release/roomie.exe`. Tests need Windows PowerShell and Pester 5:
 
 ```powershell
 Install-Module Pester -MinimumVersion 5.5 -MaximumVersion 5.99 -Scope CurrentUser -SkipPublisherCheck
@@ -21,7 +21,7 @@ Invoke-Pester tests
 ```
 
 They mock everything that touches the disk, the firmware or the network, so they're safe on your
-own PC. **Running hop itself is not**: try changes in a virtual machine first, see
+own PC. **Running roomie itself is not**: try changes in a virtual machine first, see
 [docs/TESTING.md](docs/TESTING.md).
 
 ## Adding a Linux system
@@ -30,7 +30,7 @@ Most additions are one line in `Get-Catalog` in `engine/Catalog.ps1`, plus a log
 
 1. Check the ISO qualifies: no file of 4 GB or more, unless the entry's `LiveFiles` puts it on a second
    partition as Omarchy's does, and either Ubuntu-based, with a `casper` folder
-   and `.disk/info`, or a live system whose boot menu can name the installer partition. hop checks this
+   and `.disk/info`, or a live system whose boot menu can name the installer partition. roomie checks this
    at runtime too. Fedora-style and Arch-style systems can start from `Get-DracutBoot` and
    `Get-ArchisoBoot`.
 2. Add the entry. An official Ubuntu flavour needs only `New-UbuntuFlavor`. Anything else needs a
@@ -45,8 +45,8 @@ Most additions are one line in `Get-Catalog` in `engine/Catalog.ps1`, plus a log
 
 ## Rules for code that touches a PC
 
-- **Everything hop makes must be findable later**, without relying on the state file: partitions by
-  label, startup entries by `(hop)` in the name. Undo has to work after a crash half way.
+- **Everything roomie makes must be findable later**, without relying on the state file: partitions by
+  label, startup entries by `(roomie)` in the name. Undo has to work after a crash half way.
 - **Never delete on a guess.** A partition only counts as Linux if its type or its own first bytes
   say so. Windows' EFI partition, and the system and boot partitions, are never candidates.
 - **Nothing changes on the disk until the checks pass.** Failing before that point costs nothing.
@@ -65,5 +65,5 @@ Add a line to `CHANGELOG.md` under Unreleased for anything people would notice.
 
 ## Releases
 
-Update `CHANGELOG.md`, then push a tag such as `v0.2.0`. The release workflow builds `hop.exe`,
+Update `CHANGELOG.md`, then push a tag such as `v0.2.0`. The release workflow builds `roomie.exe`,
 stamps the version and publishes it with its checksum.
