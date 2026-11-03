@@ -8,7 +8,17 @@ function Mount-Iso([string]$Path) {
     }
     try {
         $image = Get-DiskImage -ImagePath $Path
-        if (-not $image.Attached) { $image = Mount-DiskImage -ImagePath $Path -PassThru }
+        if (-not $image.Attached) {
+            try { $image = Mount-DiskImage -ImagePath $Path -PassThru }
+            catch {
+                # Unverified on every Windows build: if mounting won't share the file with hop's read-only
+                # hold on it, mount without the hold rather than not at all, and say so.
+                if (-not $script:IsoLock) { throw }
+                Write-Log "Mounting failed while hop held the ISO open ($($_.Exception.Message)); mounting without the hold."
+                Unlock-Iso
+                $image = Mount-DiskImage -ImagePath $Path -PassThru
+            }
+        }
     } catch {
         throw "Windows could not open the ISO file ($($_.Exception.Message)). It may be damaged, or stored on a network or cloud folder. Copy it to a folder on this PC and try again."
     }

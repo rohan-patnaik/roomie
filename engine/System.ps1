@@ -124,7 +124,9 @@ function Suspend-BitLockerForRestart($State) {
 
 function Resume-BitLockerAfterUndo {
     & manage-bde.exe -protectors -enable $env:SystemDrive | Out-Null
-    if ($LASTEXITCODE -eq 0) { Write-Log 'Turned BitLocker back on.' } else { Write-Log 'Could not turn BitLocker back on; Windows does so itself after a few restarts.' }
+    if ($LASTEXITCODE -eq 0) { Write-Log 'Turned BitLocker back on.'; return $true }
+    Write-Log 'Could not turn BitLocker back on; Windows does so itself after a few restarts.'
+    $false
 }
 
 $PowerKey = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power'

@@ -30,8 +30,13 @@ function Test-EmptyPartition($Partition) {
 # so someone's own drive named LINUXBOOT isn't mistaken for hop's.
 function Get-HopPartitions {
     $windowsDisk = (Get-WindowsPartition).DiskNumber
-    $recorded = @((Read-State).Partitions | Where-Object { $_ })
+    $state = Read-State
+    $recorded = @($state.Partitions | Where-Object { $_ })
+    $stateDisk = if ($recorded.Count) { Get-StateDisk $state }
     foreach ($disk in @(Get-HopDisks)) {
+        # Offsets and sizes are only hop's on the disk they were recorded on. The same layout on another
+        # disk, which a cloned or matching drive easily has, must still look exactly like hop's to go.
+        $recordedHere = $recorded.Count -and $disk.Number -eq $stateDisk
         foreach ($partition in @(Get-Partition -DiskNumber $disk.Number -ErrorAction SilentlyContinue)) {
             $volume = try { $partition | Get-Volume -ErrorAction SilentlyContinue } catch { $null }
             if (-not $volume -or $volume.FileSystemLabel -notin ($InstallerLabels + $BootLabel, $RootLabel, $LiveLabel)) { continue }
@@ -39,7 +44,7 @@ function Get-HopPartitions {
                 $format = if ($volume.FileSystemLabel -in $RootLabel, $LiveLabel) { 'exFAT' } else { 'FAT32' }
                 if ($volume.FileSystemType -ne $format) { continue }
             }
-            $isRecorded = @($recorded | Where-Object { [int64]$_.Offset -eq [int64]$partition.Offset -and [int64]$_.Size -eq [int64]$partition.Size }).Count -gt 0
+            $isRecorded = $recordedHere -and @($recorded | Where-Object { [int64]$_.Offset -eq [int64]$partition.Offset -and [int64]$_.Size -eq [int64]$partition.Size }).Count -gt 0
             if (-not $isRecorded -and -not (Test-LooksLikeHops $volume)) { continue }
             [pscustomobject]@{ Partition = $partition; Label = $volume.FileSystemLabel; Letter = $volume.DriveLetter }
         }

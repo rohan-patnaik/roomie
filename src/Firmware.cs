@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -153,7 +154,7 @@ namespace Hop
         {
             EnablePrivilege();
             var found = new List<int>();
-            for (int number = 0; number <= 0xFF; number++)
+            foreach (int number in EntryNumbers())
             {
                 var data = TryRead(EntryName(number));
                 if (data != null && Description(data).Contains(text)) found.Add(number);
@@ -166,7 +167,7 @@ namespace Hop
         {
             EnablePrivilege();
             var entries = new List<BootEntry>();
-            for (int number = 0; number <= 0xFF; number++)
+            foreach (int number in EntryNumbers())
             {
                 var data = TryRead(EntryName(number));
                 if (data == null || data.Length < 8) continue;
@@ -197,6 +198,22 @@ namespace Hop
         }
 
         static string EntryName(int number) => $"Boot{number:X4}";
+
+        // Windows has no call that lists every Boot#### variable, and probing all 65,536 is slow. So: the
+        // first 256, where nearly every firmware puts them, plus any number the firmware points at itself.
+        // FreeNumber can hand out a number above 0xFF on a PC that has used up the first 256, and an entry
+        // made there has to be found again, or Undo would leave it behind.
+        static IEnumerable<int> EntryNumbers()
+        {
+            var numbers = new SortedSet<int>(Enumerable.Range(0, 0x100));
+            foreach (ushort number in BootOrder()) numbers.Add(number);
+            foreach (string name in new[] { "BootNext", "BootCurrent" })
+            {
+                var data = TryRead(name);
+                if (data != null && data.Length >= 2) numbers.Add(BitConverter.ToUInt16(data, 0));
+            }
+            return numbers;
+        }
 
         static int FreeNumber(List<ushort> order)
         {

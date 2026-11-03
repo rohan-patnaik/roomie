@@ -40,7 +40,10 @@ $WindowsReserve = 8GB    # free space Windows keeps on top of what it already us
 $MinLinuxGB = 25
 $ShrinkMargin = 1GB       # kept between what's planned and how far Windows says it can shrink a drive
 
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+# TLS 1.3 where Windows has it on (Windows 11 and Server 2022), so servers that prefer it aren't refused.
+$tls = [Net.SecurityProtocolType]::Tls12
+if ([Environment]::OSVersion.Version.Build -ge 20348) { $tls = $tls -bor [Net.SecurityProtocolType]12288 }
+[Net.ServicePointManager]::SecurityProtocol = $tls
 # Work proxies usually want the Windows sign-in, which isn't sent unless asked for.
 try { [Net.WebRequest]::DefaultWebProxy.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials } catch { }
 

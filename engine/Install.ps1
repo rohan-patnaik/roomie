@@ -34,6 +34,9 @@ function Invoke-Install([string]$DistroId, [string]$IsoPath, [int]$LinuxGB, [str
         Get-Iso $download $IsoPath
     } elseif (-not (Test-Path -LiteralPath $IsoPath)) {
         throw "Can't find $IsoPath. Pick the ISO file again."
+    } else {
+        # The user's own file: held open so it can't change between being read and being copied.
+        Lock-Iso $IsoPath
     }
 
     try {
@@ -98,6 +101,7 @@ function Invoke-Install([string]$DistroId, [string]$IsoPath, [int]$LinuxGB, [str
         throw
     } finally {
         try { Dismount-DiskImage -ImagePath $IsoPath | Out-Null } catch { }
+        Unlock-Iso
     }
 
     # From here a failure doesn't undo anything: the installer is complete, and Restart
@@ -425,7 +429,10 @@ function Invoke-Cleanup([switch]$InstallerOnly) {
     # Only without Linux: Fast Startup stays off for a dual boot, because it locks the Windows drive.
     if (-not $InstallerOnly) {
         if ($state.FastStartupWasOn) { try { Restore-FastStartup } catch { Write-Log "Could not turn Fast Startup back on: $($_.Exception.Message)"; [void]$problems.Add('Fast Startup is still off. You can turn it on again in Windows'' power settings.') } }
-        if ($state.BitLockerPaused) { try { Resume-BitLockerAfterUndo } catch { Write-Log "Could not turn BitLocker back on: $($_.Exception.Message)" } }
+        if ($state.BitLockerPaused) {
+            $resumed = try { Resume-BitLockerAfterUndo } catch { Write-Log "Could not turn BitLocker back on: $($_.Exception.Message)"; $false }
+            if (-not $resumed) { [void]$problems.Add('BitLocker is still paused. Windows turns it back on by itself within three restarts, or you can resume it now in Manage BitLocker.') }
+        }
     }
 
     foreach ($path in @($StatePath, $LegacyStatePath)) { if (Test-Path $path) { Remove-Item -LiteralPath $path -Force } }

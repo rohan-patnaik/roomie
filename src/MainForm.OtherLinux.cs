@@ -28,6 +28,14 @@ namespace Hop
             Footer("Back", ShowChoose, partitions.Length > 1 ? $"Delete {partitions.Length} partitions" : "Remove " + name, () => _ = RemoveOtherAsync());
         }
 
+        /// <summary>The partitions in a selection ("guid=bytes,…"), by GUID, with their size in bytes.</summary>
+        static System.Collections.Generic.Dictionary<string, long> SelectionParts(string selection) =>
+            (selection ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => part.Split('='))
+                .Where(pair => pair.Length == 2)
+                .GroupBy(pair => pair[0], StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => long.TryParse(g.First()[1], out long bytes) ? bytes : 0, StringComparer.OrdinalIgnoreCase);
+
         async Task RemoveOtherAsync()
         {
             string name = startup.OtherName, selection = startup.OtherSelection;
@@ -44,7 +52,20 @@ namespace Hop
             catch (Exception) { looked = false; }
             EndWork();
 
-            bool gone = looked && startup.OtherSelection != selection;
+            // Gone means every partition that was on the screen is gone. One going and the next failing
+            // also changes the selection, and that isn't the same as Linux being gone.
+            var before = SelectionParts(selection);
+            var remaining = looked ? before.Keys.Intersect(SelectionParts(startup.OtherSelection).Keys).ToArray() : before.Keys.ToArray();
+            bool gone = looked && remaining.Length == 0;
+            if (looked && !gone && remaining.Length < before.Count)
+            {
+                int removedGB = (int)Math.Round(before.Where(p => !remaining.Contains(p.Key)).Sum(p => p.Value) / 1073741824.0);
+                string why = (failed != null ? Describe(failed) + " " : "") +
+                    $"{before.Count - remaining.Length} of its {before.Count} partitions are gone ({removedGB} GB is free), and {remaining.Length} {(remaining.Length == 1 ? "is" : "are")} still there.";
+                Arrange(new[] { new[] { Run.Gray("Partly removed"), Run.Black(name) } }, why, Danger, null, 0);
+                Footer("Back", ShowChoose, "Remove the rest", startup.OtherGB > 0 ? () => _ = RemoveOtherAsync() : (Action)null);
+                return;
+            }
             if (!gone)
             {
                 string why = failed != null ? Describe(failed)

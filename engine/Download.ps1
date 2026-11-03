@@ -6,7 +6,11 @@ $OmarchyTried = @('4.0.*', '4.5.0-rc3')
 function Get-WebText([string]$Url) {
     for ($attempt = 1; ; $attempt++) {
         try {
-            $content = (Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 60).Content
+            $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 60
+            # A checksum or version list that came over plain HTTP proves nothing, wherever it was redirected from.
+            $landed = $response.BaseResponse.ResponseUri
+            if ($landed -and $landed.Scheme -ne 'https') { throw "$Url was redirected to an insecure address ($landed)." }
+            $content = $response.Content
             if ($content -is [byte[]]) { $content = [Text.Encoding]::UTF8.GetString($content) }
             return $content
         } catch {
@@ -151,10 +155,39 @@ function Resolve-Download($Distro) {
 
 # --- Download ------------------------------------------------------------
 
+# The ISO is checked in a folder the user can write to, and used later. Between the two, anything running
+# as that user could swap it. So the file is opened once, shared for reading only, and kept open until the
+# installer has been copied from it: what was hashed is what gets used.
+$script:IsoLock = $null
+
+function Lock-Iso([string]$Path) {
+    Unlock-Iso
+    # Done before the hold, because changing it needs write access: Windows refuses to mount sparse files.
+    if ((Get-Item -LiteralPath $Path).Attributes -band [IO.FileAttributes]::SparseFile) {
+        & fsutil.exe sparse setflag $Path 0 | Out-Null
+        Write-Log 'Cleared the sparse flag on the ISO.'
+    }
+    $script:IsoLock = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+}
+
+function Unlock-Iso {
+    if ($script:IsoLock) { try { $script:IsoLock.Dispose() } catch { } }
+    $script:IsoLock = $null
+}
+
+function Get-LockedIsoSha256 {
+    [void]$script:IsoLock.Seek(0, 'Begin')
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { -join ($sha.ComputeHash($script:IsoLock) | ForEach-Object { $_.ToString('X2') }) } finally { $sha.Dispose() }
+}
+
 function Test-Sha256([string]$Path, [string]$Expected) {
     Set-Stage 2
     Set-Status 'Checking the download against the official checksum (takes a minute)...'
-    (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -eq $Expected.ToUpperInvariant()
+    Lock-Iso $Path
+    $good = (Get-LockedIsoSha256) -eq $Expected.ToUpperInvariant()
+    if (-not $good) { Unlock-Iso }
+    $good
 }
 
 # Refuses early rather than filling the drive and failing an hour in.
@@ -191,7 +224,8 @@ function Get-CurlMessage([int]$Code) {
 function Invoke-Curl([string]$Url, [string]$Part, [int64]$Total, [string]$Name, [switch]$NoRevocationCheck) {
     # -C - resumes a half-finished download if Install is clicked again. The speed limit
     # ends a connection that has quietly died, which --retry then reopens.
-    $curlArgs = @('-L', '--fail', '--silent', '--show-error', '--retry', '5', '--retry-delay', '5',
+    # HTTPS only, including every redirect: a mirror can't hand the download to a plain HTTP server.
+    $curlArgs = @('--proto', '=https', '--proto-redir', '=https', '-L', '--fail', '--silent', '--show-error', '--retry', '5', '--retry-delay', '5',
         '--connect-timeout', '30', '--speed-limit', '1024', '--speed-time', '120',
         '-C', '-', '-o', "`"$Part`"", "`"$Url`"")
     if ($NoRevocationCheck) { $curlArgs = @('--ssl-no-revoke') + $curlArgs }
@@ -279,9 +313,35 @@ function Test-IsoFile([string]$Path) {
     } finally { $stream.Dispose() }
 }
 
+# For projects that publish no checksum, the hash of what hop downloaded itself, kept where only
+# administrators can write. Without it, any ISO-shaped file left at that path would be used.
+$DownloadsRecordPath = Join-Path $StateDir 'downloads.json'
+
+function Get-RememberedSha256([string]$Path) {
+    if (-not (Test-Path -LiteralPath $DownloadsRecordPath)) { return $null }
+    try {
+        $record = Get-Content -LiteralPath $DownloadsRecordPath -Raw | ConvertFrom-Json
+        $entry = @($record | Where-Object { $_.Path -eq $Path }) | Select-Object -First 1
+        if ($entry) { [string]$entry.Sha256 }
+    } catch { $null }
+}
+
+function Save-RememberedSha256([string]$Path, [string]$Sha256) {
+    $record = @()
+    if (Test-Path -LiteralPath $DownloadsRecordPath) {
+        try { $record = @(Get-Content -LiteralPath $DownloadsRecordPath -Raw | ConvertFrom-Json | Where-Object { $_.Path -ne $Path }) } catch { }
+    }
+    $record += [pscustomobject]@{ Path = $Path; Sha256 = $Sha256; Saved = (Get-Date).ToString('s') }
+    Write-StateFile $DownloadsRecordPath (ConvertTo-Json @($record) -Depth 3)
+}
+
 function Get-Iso($Download, [string]$Path) {
     if (Test-Path -LiteralPath $Path) {
-        $good = if ($Download.Sha256) { Test-Sha256 $Path $Download.Sha256 } else { Test-IsoFile $Path }
+        $good = if ($Download.Sha256) { Test-Sha256 $Path $Download.Sha256 } else {
+            $remembered = Get-RememberedSha256 $Path
+            if (-not $remembered) { Write-Log "hop didn't download the copy in $Path itself, and there's no checksum to check it against." }
+            $remembered -and (Test-Sha256 $Path $remembered)
+        }
         if ($good) {
             Write-Log "Using the copy already in $Path"
             return
@@ -301,6 +361,8 @@ function Get-Iso($Download, [string]$Path) {
             Remove-Item -LiteralPath $Path -Force
             throw 'What downloaded isn''t an ISO. A network filter or a busy server may have sent a web page instead. Click Install to try again.'
         }
+        Lock-Iso $Path
+        Save-RememberedSha256 $Path (Get-LockedIsoSha256)
         Write-Log 'This project does not publish a checksum. The file came over a secure HTTPS connection from its official server.'
     }
 }

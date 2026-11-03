@@ -165,8 +165,11 @@ namespace Hop
             Sync["Version"] = typeof(Engine).Assembly.GetName().Version.ToString(3);
             ResetProgress();
 
+            PinTrustedSearchPaths();
             var session = InitialSessionState.CreateDefault();
             session.ExecutionPolicy = Microsoft.PowerShell.ExecutionPolicy.Bypass;
+            // Loaded up front from System32, so a module of the same name elsewhere can't stand in for them.
+            session.ImportPSModule(TrustedModules());
             runspace = RunspaceFactory.CreateRunspace(session);
             runspace.Open();
             runspace.SessionStateProxy.SetVariable("Sync", Sync);
@@ -177,6 +180,29 @@ namespace Hop
                 ps.AddScript(ReadEngineScript(), useLocalScope: false).Invoke();
             }
         }
+
+        // The engine runs as administrator, but PATH and PSModulePath come partly from the user's own
+        // environment, which anything running as that user can change. Left alone, a module in
+        // Documents\WindowsPowerShell\Modules, or a robocopy.exe early on PATH, would run elevated.
+        // Only Windows' own folders are searched.
+        static string WindowsDir => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        static string SystemDir => Environment.GetFolderPath(Environment.SpecialFolder.System);
+        static string SystemModulesDir => Path.Combine(SystemDir, @"WindowsPowerShell\v1.0\Modules");
+
+        static void PinTrustedSearchPaths()
+        {
+            Environment.SetEnvironmentVariable("PSModulePath", SystemModulesDir);
+            Environment.SetEnvironmentVariable("PATH", string.Join(";", new[]
+            {
+                SystemDir, WindowsDir, Path.Combine(SystemDir, "Wbem"), Path.Combine(SystemDir, @"WindowsPowerShell\v1.0"),
+            }));
+        }
+
+        static string[] TrustedModules() =>
+            new[] { "Storage", "BitLocker", "SecureBoot", "ScheduledTasks" }
+                .Select(name => Path.Combine(SystemModulesDir, name))
+                .Where(Directory.Exists)   // BitLocker isn't on every edition of Windows
+                .ToArray();
 
         // Every engine\*.ps1 is embedded. Common comes first: it sets what the others use.
         static string ReadEngineScript()
