@@ -344,8 +344,25 @@ Describe 'Get-RoomiePartitions on any disk' {
     It 'trusts its own record of a partition, whatever is on it now' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32' } }
         Mock Get-VolumeEntries { 'half-copied' }
-        Mock Read-State { [pscustomobject]@{ Partitions = @([pscustomobject]@{ Role = 'installer'; Offset = [int64]200GB; Size = [int64]8GB }) } }
+        Mock Read-State { [pscustomobject]@{ DiskGuid = '{disk-1}'; Partitions = @([pscustomobject]@{ Role = 'installer'; Offset = [int64]200GB; Size = [int64]8GB }) } }
         @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(1)
+    }
+    It 'does not trust a record on a different disk from the one it was made on' {
+        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32' } }
+        Mock Get-VolumeEntries { 'half-copied' }
+        # Recorded on disk 0. Disk 1 has a partition at the same offset and size.
+        Mock Get-Partition {
+            $number = [int]@($DiskNumber)[0]
+            [pscustomobject]@{ DiskNumber = $number; Offset = [int64]200GB; Size = [int64]8GB; DriveLetter = 'H' }
+        }
+        Mock Read-State { [pscustomobject]@{ DiskGuid = '{disk-0}'; Partitions = @([pscustomobject]@{ Role = 'installer'; Offset = [int64]200GB; Size = [int64]8GB }) } }
+        @(Get-RoomiePartitions).Partition.DiskNumber | Should -Be @(0)
+    }
+    It 'takes a record with no disk on it as the Windows disk''s, as older setups were' {
+        Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32' } }
+        Mock Get-VolumeEntries { 'half-copied' }
+        Mock Read-State { [pscustomobject]@{ Partitions = @([pscustomobject]@{ Role = 'installer'; Offset = [int64]200GB; Size = [int64]8GB }) } }
+        @(Get-RoomiePartitions).Count | Should -Be 0
     }
     It 'finds roomie''s partitions on a second disk' {
         Mock Get-Volume { [pscustomobject]@{ FileSystemLabel = 'ROOMIEINST'; FileSystemType = 'FAT32'; DriveLetter = 'H' } }

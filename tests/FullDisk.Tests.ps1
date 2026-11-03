@@ -382,6 +382,9 @@ Describe 'Get-Plan for the installer alone' {
 Describe 'Invoke-Install with -FullDisk' {
     BeforeEach {
         $Sync.Gate = New-Object Roomie.CancelGate
+        # The ISO paths here are made up, so there's no file to hold open.
+        Mock Lock-Iso { }
+        Mock Unlock-Iso { }
         Mock Test-System { }
         Mock Get-InstallStatus { 'none' }
         Mock Get-Distro { New-Offered }

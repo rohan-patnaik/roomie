@@ -1371,16 +1371,35 @@ Describe 'A download with no checksum' {
         [Text.Encoding]::ASCII.GetBytes('CD001').CopyTo($iso, 32769)
         $page = [Text.Encoding]::ASCII.GetBytes('<html>blocked</html>')
         $download = [pscustomobject]@{ Sha256 = $null }
+        $script:remembered = $null
+        Mock Get-RememberedSha256 { $script:remembered }
+        Mock Save-RememberedSha256 { $script:remembered = $Sha256 }
+        Mock Set-Stage { }
+        Mock Set-Status { }
     }
+    AfterEach { Unlock-Iso }
     It 'knows an ISO from a web page' {
         [IO.File]::WriteAllBytes($path, $iso); Test-IsoFile $path | Should -BeTrue
         [IO.File]::WriteAllBytes($path, $page); Test-IsoFile $path | Should -BeFalse
     }
-    It 'uses a good copy again' {
+    It 'uses a good copy again, when it downloaded that copy itself' {
         Mock Invoke-Download { }
         [IO.File]::WriteAllBytes($path, $iso)
+        $script:remembered = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
         Get-Iso $download $path
         Should -Invoke Invoke-Download -Times 0
+    }
+    It 'downloads again an ISO someone else left at that path' {
+        [IO.File]::WriteAllBytes($path, $iso)
+        Mock Invoke-Download { Remove-Item -LiteralPath $Path -ErrorAction SilentlyContinue; [IO.File]::WriteAllBytes($Path, $iso) }
+        Get-Iso $download $path
+        Should -Invoke Invoke-Download -Times 1
+    }
+    It 'remembers what it downloaded, and keeps it held open' {
+        Mock Invoke-Download { [IO.File]::WriteAllBytes($Path, $iso) }
+        Get-Iso $download $path
+        $script:remembered | Should -Be (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+        { [IO.File]::WriteAllBytes($path, $page) } | Should -Throw
     }
     It 'replaces a saved web page rather than using it for ever' {
         [IO.File]::WriteAllBytes($path, $page)
