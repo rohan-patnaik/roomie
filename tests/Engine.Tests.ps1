@@ -2592,3 +2592,72 @@ Describe 'The copy the tasks run' {
         (New-Object Security.Principal.SecurityIdentifier 'S-1-5-18').Translate([Security.Principal.NTAccount]).Value | Should -Not -BeNullOrEmpty
     }
 }
+
+Describe 'The BitLocker recovery key' {
+    BeforeEach {
+        $script:drive = $env:SystemDrive
+        $keys = @(
+            [pscustomobject]@{ Id = '{1A2B3C4D-0000-1111-2222-333344445555}'; Password = '111111-222222-333333-444444-555555-666666-777777-888888' }
+        )
+        Mock Get-RecoveryKeys { $keys }
+        Mock Get-RecoveryKeyHome { [pscustomobject]@{ Kind = 'personal'; Where = 'your Microsoft account, at aka.ms/myrecoverykey' } }
+    }
+    AfterEach { $env:SystemDrive = $script:drive }
+
+    It 'asks nothing when BitLocker is off' {
+        Mock Test-BitLockerOn { $false }
+        Get-RecoveryKeyPrompt | Should -BeNullOrEmpty
+    }
+    It 'says where the key is, and how many roomie can save, when BitLocker is on' {
+        Mock Test-BitLockerOn { $true }
+        $prompt = Get-RecoveryKeyPrompt
+        $prompt.Keys | Should -Be 1
+        $prompt.Where | Should -BeLike '*myrecoverykey*'
+    }
+    It 'writes the identifier BitLocker shows and the key to type' {
+        $text = Get-RecoveryKeyText $keys 'DESK-1' ([datetime]'2026-12-12T11:00')
+        $text | Should -BeLike '*Identifier:   1A2B3C4D-0000-1111-2222-333344445555*'
+        $text | Should -BeLike '*Recovery key: 111111-222222-333333-444444-555555-666666-777777-888888*'
+        $text | Should -BeLike '*DESK-1*'
+    }
+    It 'refuses to save it on the drive it unlocks' {
+        $env:SystemDrive = 'Q:'
+        { Save-RecoveryKey 'Q:\key.txt' } | Should -Throw '*somewhere other than drive Q:*'
+        { Save-RecoveryKey 'q:\keys\key.txt' } | Should -Throw '*somewhere other than*'
+    }
+    It 'saves it anywhere else, and never writes the key to the log' {
+        $env:SystemDrive = 'Q:'
+        $logged = New-Object Collections.ArrayList
+        Mock Write-Log { [void]$logged.Add($Message) }
+        $path = Join-Path $TestDrive 'key.txt'
+        Save-RecoveryKey $path | Should -Be 1
+        Get-Content -LiteralPath $path -Raw | Should -BeLike '*111111-222222*'
+        ($logged -join "`n") | Should -Not -BeLike '*111111*'
+    }
+    It 'says where to look when Windows has no key it can read' {
+        $env:SystemDrive = 'Q:'
+        Mock Get-RecoveryKeys { }
+        { Save-RecoveryKey (Join-Path $TestDrive 'none.txt') } | Should -Throw '*no recovery key*aka.ms/myrecoverykey*'
+    }
+}
+
+Describe 'Where the BitLocker recovery key is kept' {
+    It 'sends a work or school PC to its organization''s account, not a personal one' {
+        Mock dsregcmd.exe { '               AzureAdJoined : YES' }
+        $home_ = Get-RecoveryKeyHome
+        $home_.Kind | Should -Be 'work'
+        $home_.Where | Should -BeLike '*aka.ms/aadrecoverykey*'
+    }
+    It 'sends a domain PC to its IT team' {
+        Mock dsregcmd.exe { '               AzureAdJoined : NO' }
+        Mock Get-CimInstance { [pscustomobject]@{ PartOfDomain = $true } } -ParameterFilter { $ClassName -eq 'Win32_ComputerSystem' }
+        $home_ = Get-RecoveryKeyHome
+        $home_.Kind | Should -Be 'domain'
+    }
+    It 'sends anyone else to their Microsoft account' {
+        Mock dsregcmd.exe { '               AzureAdJoined : NO' }
+        Mock Get-CimInstance { [pscustomobject]@{ PartOfDomain = $false } } -ParameterFilter { $ClassName -eq 'Win32_ComputerSystem' }
+        $home_ = Get-RecoveryKeyHome
+        $home_.Where | Should -BeLike '*aka.ms/myrecoverykey*'
+    }
+}

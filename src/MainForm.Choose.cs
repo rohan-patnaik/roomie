@@ -529,13 +529,76 @@ namespace Roomie
             try { warnings = await engine.GetWarningsAsync(place); }
             catch (Exception ex) { warnings = new[] { $"**roomie couldn't finish checking this PC.** {Describe(ex)}" }; }
             if (!ReleaseScreen(held)) return;
-            if (warnings.Length == 0) { next(); return; }
+            Action then = () => _ = RecoveryKeyThenAsync(next);
+            if (warnings.Length == 0) { then(); return; }
 
             steps.Set(warnings, null);
             Arrange(new[] { new[] { Run.Gray("Before you"), Run.Black("start") } },
                 "roomie can go ahead, but check these first.", Secondary, steps, 32);
-            Footer("Back", ShowChoose, "Continue", next);
+            Footer("Back", ShowChoose, "Continue", then);
             primary.Focus();
+        }
+
+        // --- The BitLocker recovery key ---------------------------------------------------
+        // Changing the startup menu can make BitLocker ask for its recovery key. Nobody should meet
+        // that screen without the key, so with BitLocker on, this comes before anything changes.
+
+        async Task RecoveryKeyThenAsync(Action next)
+        {
+            int held = HoldScreen();
+            RecoveryKeyPrompt prompt;
+            try { prompt = await engine.GetRecoveryKeyPromptAsync(); }
+            catch (Exception) { prompt = null; }   // the warnings already said BitLocker is on, if it is
+            if (!ReleaseScreen(held)) return;
+            if (prompt == null) { next(); return; }
+            ShowRecoveryKey(prompt, next, null);
+        }
+
+        void ShowRecoveryKey(RecoveryKeyPrompt prompt, Action next, string saved, string failed = null)
+        {
+            string note = saved != null
+                ? $"Saved to {saved}. Keep it off this PC, and check you can open it on another device. Then continue."
+                : $"BitLocker may ask for drive {prompt.Drive}'s recovery key when the PC restarts. Windows keeps a copy with {prompt.Where}." +
+                  (prompt.Keys > 0 ? " Save a copy now, on a USB stick or another drive, or check you can open that one." : " roomie can't read the key here, so check you can open that copy before you continue.");
+            if (failed != null) note = $"Couldn't save it: {failed} {note}";
+            Arrange(new[] { new[] { Run.Gray("Save your"), Run.Black("recovery key") } }, note, failed != null ? Danger : saved != null ? Secondary : Ink, null, 0);
+            if (saved != null) Footer("Back", ShowChoose, "Continue", next);
+            else if (prompt.Keys > 0) Footer("Back", ShowChoose, "Save to a file…", () => _ = SaveRecoveryKeyAsync(prompt, next), "I have it", next);
+            else Footer("Back", ShowChoose, "I have it", next);
+            primary.Focus();
+        }
+
+        async Task SaveRecoveryKeyAsync(RecoveryKeyPrompt prompt, Action next)
+        {
+            string path;
+            using (var dialog = new SaveFileDialog
+            {
+                Title = "Save the BitLocker recovery key",
+                Filter = "Text files (*.txt)|*.txt",
+                FileName = $"BitLocker recovery key - {Environment.MachineName}.txt",
+                InitialDirectory = RecoveryKeyFolder(prompt.Drive),
+                OverwritePrompt = true,
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                path = dialog.FileName;
+            }
+            int held = HoldScreen();
+            string failed = null;
+            try { await engine.SaveRecoveryKeyAsync(path); }
+            catch (Exception ex) { failed = Describe(ex); }
+            if (!ReleaseScreen(held)) return;
+            ShowRecoveryKey(prompt, next, failed == null ? path : null, failed);
+        }
+
+        /// <summary>A removable drive if one's plugged in, since that's where the key is most use.</summary>
+        static string RecoveryKeyFolder(string windowsDrive)
+        {
+            var removable = DriveInfo.GetDrives().FirstOrDefault(d => d.DriveType == DriveType.Removable && d.IsReady);
+            if (removable != null) return removable.RootDirectory.FullName;
+            var other = DriveInfo.GetDrives().FirstOrDefault(d => d.DriveType == DriveType.Fixed && d.IsReady &&
+                !d.Name.StartsWith(windowsDrive ?? "C:", StringComparison.OrdinalIgnoreCase));
+            return other?.RootDirectory.FullName ?? "";
         }
 
         // --- Replacing Windows ------------------------------------------------------------

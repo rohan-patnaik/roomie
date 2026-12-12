@@ -27,6 +27,15 @@ namespace Roomie
         public System.Drawing.Color Color;
     }
 
+    /// <summary>Where the BitLocker recovery key for the Windows drive is kept, before anything changes.</summary>
+    public sealed class RecoveryKeyPrompt
+    {
+        public string Where;    // e.g. "your Microsoft account, at aka.ms/myrecoverykey"
+        public string Kind;     // personal, work or domain
+        public int Keys;        // recovery passwords roomie can read and save
+        public string Drive;    // "C:"
+    }
+
     /// <summary>What replacing Windows would mean on this PC, or why it can't be done.</summary>
     public sealed class FullDiskPlan
     {
@@ -470,6 +479,24 @@ namespace Roomie
 
         public async Task<string[]> GetWarningsAsync(string target) =>
             (await InvokeAsync("Get-Warnings", new Hashtable { ["Target"] = target ?? "" })).Items.Select(o => o.ToString()).ToArray();
+
+        /// <summary>Null when BitLocker is off on the Windows drive.</summary>
+        public async Task<RecoveryKeyPrompt> GetRecoveryKeyPromptAsync()
+        {
+            var found = (await InvokeAsync("Get-RecoveryKeyPrompt")).Items.FirstOrDefault();
+            if (found == null) return null;
+            return new RecoveryKeyPrompt
+            {
+                Where = Get<string>(found, "Where"),
+                Kind = Get<string>(found, "Kind"),
+                Keys = Get<int>(found, "Keys"),
+                Drive = Get<string>(found, "Drive"),
+            };
+        }
+
+        /// <summary>How many keys went into the file.</summary>
+        public async Task<int> SaveRecoveryKeyAsync(string path) =>
+            Convert.ToInt32((await InvokeAsync("Save-RecoveryKey", new Hashtable { ["Path"] = path })).Single.BaseObject);
 
         public async Task<string> GetReportAsync() => (await InvokeAsync("Get-Report")).Single.ToString();
 

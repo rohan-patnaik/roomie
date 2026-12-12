@@ -76,7 +76,7 @@ function Get-SecureBootPlace {
 
 function Get-SecureBootSteps {
     $notes = @('Save your work first. Nothing on your disk changes.')
-    if (Test-BitLockerOn) { $notes += 'roomie pauses BitLocker for this restart. Have your recovery key ready anyway, at account.microsoft.com/devices/recoverykey.' }
+    if (Test-BitLockerOn) { $notes += "roomie pauses BitLocker for this restart. Have your recovery key ready anyway: it's with $((Get-RecoveryKeyHome).Where)." }
     [pscustomobject]@{
         Steps = @(
             '**Restart to BIOS** opens this PC''s settings.'

@@ -57,7 +57,7 @@ function Get-Warnings([string]$Target) {
         '**Windows is waiting to restart for an update.** Restart and let it finish first. Otherwise it could be interrupted when the PC starts the installer.'
     }
     if (Test-BitLockerOn) {
-        "**Drive $env:SystemDrive is encrypted with BitLocker.** roomie pauses it for three restarts. Make sure you have the recovery key first, at account.microsoft.com/devices/recoverykey."
+        "**Drive $env:SystemDrive is encrypted with BitLocker.** roomie pauses it for three restarts, and asks you to save its recovery key before anything changes."
     }
     if ($Target) {
         $place = Resolve-Target $Target
@@ -85,6 +85,82 @@ function Test-BitLockerOn {
     $volume = Get-CimInstance -Namespace 'root/CIMV2/Security/MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume `
         -Filter "DriveLetter='$env:SystemDrive'" -ErrorAction SilentlyContinue
     [bool]($volume -and $volume.ProtectionStatus -eq 1)
+}
+
+# --- The BitLocker recovery key ------------------------------------------
+# Changing the startup menu can make BitLocker ask for the recovery key, and the worst way to find
+# that out is at a blue screen with no key. So it's saved, or found, before the disk changes.
+
+# Where Windows backed the key up, so the advice points somewhere that has it. A work or school PC's
+# key isn't in a personal Microsoft account, which is where the usual advice sends everyone.
+function Get-RecoveryKeyHome {
+    $entra = try { [bool](@(& dsregcmd.exe /status 2>$null) -match '^\s*AzureAdJoined\s*:\s*YES') } catch { $false }
+    if ($entra) {
+        return [pscustomobject]@{ Kind = 'work'; Where = 'your work or school account, at aka.ms/aadrecoverykey' }
+    }
+    $domain = try { [bool](Get-CimInstance Win32_ComputerSystem).PartOfDomain } catch { $false }
+    if ($domain) {
+        return [pscustomobject]@{ Kind = 'domain'; Where = 'your organization''s IT team, who keep it for this PC' }
+    }
+    [pscustomobject]@{ Kind = 'personal'; Where = 'your Microsoft account, at aka.ms/myrecoverykey' }
+}
+
+function Get-EncryptableVolume {
+    Get-CimInstance -Namespace 'root/CIMV2/Security/MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume `
+        -Filter "DriveLetter='$env:SystemDrive'" -ErrorAction SilentlyContinue
+}
+
+# The 48-digit recovery passwords on the Windows drive, with the ID BitLocker shows when it asks for one.
+function Get-RecoveryKeys {
+    $volume = Get-EncryptableVolume
+    if (-not $volume) { return }
+    # 3 is a numerical password: the recovery key people type in.
+    $ids = (Invoke-CimMethod -InputObject $volume -MethodName GetKeyProtectors -Arguments @{ KeyProtectorType = [uint32]3 }).VolumeKeyProtectorID
+    foreach ($id in @($ids | Where-Object { $_ })) {
+        $password = (Invoke-CimMethod -InputObject $volume -MethodName GetKeyProtectorNumericalPassword -Arguments @{ VolumeKeyProtectorID = $id }).NumericalPassword
+        if ($password) { [pscustomobject]@{ Id = $id; Password = $password } }
+    }
+}
+
+# What the key screen needs: nothing when BitLocker is off.
+function Get-RecoveryKeyPrompt {
+    if (-not (Test-BitLockerOn)) { return }
+    $home_ = Get-RecoveryKeyHome
+    [pscustomobject]@{ Where = $home_.Where; Kind = $home_.Kind; Keys = @(Get-RecoveryKeys).Count; Drive = $env:SystemDrive }
+}
+
+function Get-RecoveryKeyText($Keys, [string]$Computer, [datetime]$When) {
+    $lines = @(
+        "BitLocker recovery key for drive $env:SystemDrive on $Computer"
+        "Saved by roomie on $($When.ToString('yyyy-MM-dd HH:mm'))"
+        ''
+        'If this PC asks for a BitLocker recovery key, check that the key ID it shows starts the'
+        'same as the identifier below, then type the recovery key.'
+    )
+    foreach ($key in $Keys) {
+        $lines += ''
+        $lines += "Identifier:   $($key.Id.Trim('{}'))"
+        $lines += "Recovery key: $($key.Password)"
+    }
+    $lines += ''
+    $lines += 'Keep this somewhere safe and off this PC. Anyone with it can unlock the drive.'
+    $lines -join "`r`n"
+}
+
+# Never onto the drive it unlocks: locked out, that copy is locked in too.
+function Save-RecoveryKey([string]$Path) {
+    $full = [IO.Path]::GetFullPath($Path)
+    if ([IO.Path]::GetPathRoot($full).TrimEnd('\').Equals($env:SystemDrive, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Save it somewhere other than drive $env:SystemDrive`: that's the drive this key unlocks, so a copy there can't help. A USB stick works, or a drive that isn't encrypted with this key."
+    }
+    $keys = @(Get-RecoveryKeys)
+    if (-not $keys.Count) {
+        throw "Windows has no recovery key for drive $env:SystemDrive that roomie can read. Look for it with $((Get-RecoveryKeyHome).Where) before you continue."
+    }
+    [IO.File]::WriteAllText($full, (Get-RecoveryKeyText $keys $env:COMPUTERNAME (Get-Date)), (New-Object Text.UTF8Encoding($false)))
+    # Where, never what: the log goes into bug reports.
+    Write-Log "Saved the BitLocker recovery key ($($keys.Count)) to a file the user chose."
+    $keys.Count
 }
 
 # The key that opens the one-time boot menu, by maker.

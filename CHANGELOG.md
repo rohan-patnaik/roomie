@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+
+- **Save your BitLocker recovery key before anything changes.** When BitLocker is on for the Windows drive,
+  roomie now stops before touching the disk and offers to save the recovery key to a file, on a USB stick or
+  another drive. It won't save it on the drive the key unlocks, and the key never goes into roomie's log.
+- The advice says where Windows actually keeps the key: your Microsoft account, your work or school
+  account for a PC joined to Microsoft Entra, or your IT team for a PC on a domain. Before, everyone was sent
+  to the personal Microsoft account page, which doesn't have a work PC's key.
+
 ### Security
 
 - The engine runs as administrator, so it now looks only in Windows' own folders for PowerShell modules and
