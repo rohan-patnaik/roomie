@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Your own ISO is checked against the official checksum.** When an ISO you pick has the name of an official
+  release (Ubuntu and its flavours, Linux Mint, Zorin OS, Debian, Fedora, Ultramarine, CachyOS, Arch or Omarchy),
+  roomie looks up that release's checksum on the project's own server and checks the file against it. A file
+  with an official name and different contents is refused before the disk changes. A name roomie doesn't
+  recognise, or a server it can't reach, means it carries on and says it couldn't check.
+
 - **Save your BitLocker recovery key before anything changes.** When BitLocker is on for the Windows drive,
   roomie now stops before touching the disk and offers to save the recovery key to a file, on a USB stick or
   another drive. It won't save it on the drive the key unlocks, and the key never goes into roomie's log.

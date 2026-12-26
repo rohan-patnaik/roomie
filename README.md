@@ -18,7 +18,8 @@ first.
 
 - **Downloads from official sources, over HTTPS only.** It verifies the ISO against the checksum the project
   publishes, and holds the file locked from the check until it's been copied, so nothing can swap it in
-  between. You can also use an ISO you already have.
+  between. You can also use an ISO you already have: if it's an official release, it's checked against that
+  release's published checksum too.
 - **Runs as administrator, carefully.** Its engine only loads Windows' own modules and tools from System32, never
   anything from your user folders or PATH.
 - **Makes room safely.** It checks your PC first, and nothing on the disk changes until those checks pass.

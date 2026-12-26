@@ -366,3 +366,72 @@ function Get-Iso($Download, [string]$Path) {
         Write-Log 'This project does not publish a checksum. The file came over a secure HTTPS connection from its official server.'
     }
 }
+
+# --- Your own ISO, checked against the official list --------------------------
+
+# Where the project publishes the checksum for a file of this name, most likely first. Nothing for a
+# name no project here uses: that ISO is unknown, not wrong.
+function Get-OfficialChecksumUrls([string]$FileName) {
+    $ubuntu = @(Get-Catalog | Where-Object Kind -eq 'ubuntu' | ForEach-Object { $_.Prefix })
+    if ($FileName -cmatch '^([a-z-]+)-(\d+\.\d+)(\.\d+)?-desktop-amd64\.iso$' -and $ubuntu -contains $Matches[1]) {
+        $id = $Matches[1]; $short = $Matches[2]; $full = $Matches[2] + $Matches[3]
+        # A point release has its own folder once the next one is out, and the plain one has the newest.
+        $folders = @($full, $short) | Select-Object -Unique
+        if ($id -eq 'ubuntu') { return $folders | ForEach-Object { "https://releases.ubuntu.com/$_/SHA256SUMS" } }
+        return $folders | ForEach-Object { "https://cdimage.ubuntu.com/$id/releases/$_/release/SHA256SUMS" }
+    }
+    switch -Regex ($FileName) {
+        '^linuxmint-(\d+(?:\.\d+)?)-\w+-64bit\.iso$' { return "https://mirrors.edge.kernel.org/linuxmint/stable/$($Matches[1])/sha256sum.txt" }
+        '^Zorin-OS-(\d+)(?:\.\d+)*-Core-64-bit(?:-r\d+)?\.iso$' { return "https://mirrors.edge.kernel.org/zorinos-isos/$($Matches[1])/SHA256SUMS.txt" }
+        '^debian-live-(\d+\.\d+\.\d+)-amd64-\w+\.iso$' {
+            return 'https://cdimage.debian.org/debian-cd/current-live/amd64/iso-hybrid/SHA256SUMS',
+                "https://cdimage.debian.org/cdimage/archive/$($Matches[1])-live/amd64/iso-hybrid/SHA256SUMS"
+        }
+        '^archlinux-(\d{4}\.\d{2}\.\d{2})-x86_64\.iso$' { return "https://geo.mirror.pkgbuild.com/iso/$($Matches[1])/sha256sums.txt" }
+        '^cachyos-desktop-linux-(\d{6})\.iso$' { return "https://cdn77.cachyos.org/ISO/desktop/$($Matches[1])/$FileName.sha256" }
+        '^ultramarine-\w+-(\d+)-live-anaconda-x86_64\.iso$' { return "https://images.fyralabs.com/isos/ultramarine/$($Matches[1])/$FileName.sha256sum" }
+        '^omarchy-\d+\.\d+\.\d+(?:-rc\d+)?(?:-x86)?\.iso$' { return "https://iso.omarchy.org/$FileName.sha256" }
+        '^Fedora-Workstation-Live-.*\.iso$' { return 'https://fedoraproject.org/releases.json' }
+    }
+}
+
+# The official SHA256 for a file of this name, and where it came from, or nothing.
+function Find-OfficialSha256([string]$FileName) {
+    foreach ($url in @(Get-OfficialChecksumUrls $FileName)) {
+        try { $text = Get-WebText $url } catch { continue }
+        $sha = $null
+        if ($url -like '*/releases.json') {
+            $entry = @($text | ConvertFrom-Json) | ForEach-Object { $_ } |
+                Where-Object { $_.link -and $_.sha256 -and ([uri]$_.link).Segments[-1] -eq $FileName } | Select-Object -First 1
+            if ($entry) { $sha = $entry.sha256 }
+        } elseif ($url -match '\.sha256(sum)?$') {
+            $m = [regex]::Match($text, '^\s*([0-9a-fA-F]{64})')
+            if ($m.Success) { $sha = $m.Groups[1].Value }
+        } else {
+            $m = [regex]::Match($text, '(?m)^([0-9a-fA-F]{64})\s+\*?' + [regex]::Escape($FileName) + '\s*$')
+            if ($m.Success) { $sha = $m.Groups[1].Value }
+        }
+        if ($sha) { return [pscustomobject]@{ Sha256 = $sha.ToUpperInvariant(); Source = ([uri]$url).Host } }
+    }
+}
+
+# For an ISO someone picked: match, unknown, or refused. Needs the ISO held (Lock-Iso) first, so the
+# file checked is the file used. Can't reach the server, or a name no project uses: carry on, and say so.
+function Test-OwnIso([string]$Path) {
+    $name = [IO.Path]::GetFileName($Path)
+    Set-Status "Looking up the official checksum for $name..."
+    $official = try { Find-OfficialSha256 $name } catch { Write-Log "Could not look up a checksum for $name`: $($_.Exception.Message)"; $null }
+    if (-not $official) {
+        Write-Log "No official checksum found for $name, so it's used as it is."
+        Set-Status "roomie couldn't find an official checksum for $name, so it's used as it is."
+        return [pscustomobject]@{ Result = 'unknown'; Source = $null }
+    }
+    Set-Status "Checking $name against the checksum from $($official.Source) (takes a minute)..."
+    if ((Get-LockedIsoSha256) -ne $official.Sha256) {
+        Unlock-Iso
+        throw "$name is named like an official ISO, but it doesn't match the checksum $($official.Source) publishes for it. It may be damaged or changed. Download it again from the project's site, or let roomie download it."
+    }
+    Write-Log "$name matches the official checksum from $($official.Source)."
+    Set-Status "$name matches the official checksum from $($official.Source)."
+    [pscustomobject]@{ Result = 'match'; Source = $official.Source }
+}

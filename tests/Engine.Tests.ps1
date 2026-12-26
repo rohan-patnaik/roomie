@@ -2661,3 +2661,70 @@ Describe 'Where the BitLocker recovery key is kept' {
         $home_.Where | Should -BeLike '*aka.ms/myrecoverykey*'
     }
 }
+
+Describe 'Your own ISO, against the official checksum' {
+    BeforeEach {
+        $hash = 'ab' * 32
+        Mock Set-Status { }
+    }
+    It 'knows where each project publishes the checksum, from the file name' {
+        Get-OfficialChecksumUrls 'ubuntu-26.04.1-desktop-amd64.iso' | Should -Be @('https://releases.ubuntu.com/26.04.1/SHA256SUMS', 'https://releases.ubuntu.com/26.04/SHA256SUMS')
+        Get-OfficialChecksumUrls 'ubuntu-26.04-desktop-amd64.iso' | Should -Be @('https://releases.ubuntu.com/26.04/SHA256SUMS')
+        Get-OfficialChecksumUrls 'xubuntu-26.04-desktop-amd64.iso' | Should -Be @('https://cdimage.ubuntu.com/xubuntu/releases/26.04/release/SHA256SUMS')
+        Get-OfficialChecksumUrls 'linuxmint-22.3-cinnamon-64bit.iso' | Should -Be 'https://mirrors.edge.kernel.org/linuxmint/stable/22.3/sha256sum.txt'
+        Get-OfficialChecksumUrls 'Zorin-OS-18.1-Core-64-bit-r1.iso' | Should -Be 'https://mirrors.edge.kernel.org/zorinos-isos/18/SHA256SUMS.txt'
+        Get-OfficialChecksumUrls 'archlinux-2026.10.01-x86_64.iso' | Should -Be 'https://geo.mirror.pkgbuild.com/iso/2026.10.01/sha256sums.txt'
+        @(Get-OfficialChecksumUrls 'debian-live-13.7.0-amd64-gnome.iso')[1] | Should -Be 'https://cdimage.debian.org/cdimage/archive/13.7.0-live/amd64/iso-hybrid/SHA256SUMS'
+        Get-OfficialChecksumUrls 'cachyos-desktop-linux-261015.iso' | Should -Be 'https://cdn77.cachyos.org/ISO/desktop/261015/cachyos-desktop-linux-261015.iso.sha256'
+    }
+    It 'has nothing for a name no project uses' {
+        Get-OfficialChecksumUrls 'my-remix.iso' | Should -BeNullOrEmpty
+        Get-OfficialChecksumUrls 'notaflavour-26.04-desktop-amd64.iso' | Should -BeNullOrEmpty
+    }
+    It 'finds the line for exactly that file in a list' {
+        Mock Get-WebText { "$('cd' * 32) *ubuntu-26.04-desktop-amd64.iso`n$hash *ubuntu-26.04.1-desktop-amd64.iso`n" }
+        $found = Find-OfficialSha256 'ubuntu-26.04.1-desktop-amd64.iso'
+        $found.Sha256 | Should -Be $hash.ToUpperInvariant()
+        $found.Source | Should -Be 'releases.ubuntu.com'
+    }
+    It 'tries the next place when the first has no list' {
+        Mock Get-WebText { throw '404' } -ParameterFilter { $Url -like '*/26.04.1/*' }
+        Mock Get-WebText { "$hash *ubuntu-26.04.1-desktop-amd64.iso" } -ParameterFilter { $Url -like '*/26.04/*' }
+        (Find-OfficialSha256 'ubuntu-26.04.1-desktop-amd64.iso').Sha256 | Should -Be $hash.ToUpperInvariant()
+    }
+    It 'reads a file with one checksum in it' {
+        Mock Get-WebText { "$hash  cachyos-desktop-linux-261015.iso" }
+        (Find-OfficialSha256 'cachyos-desktop-linux-261015.iso').Source | Should -Be 'cdn77.cachyos.org'
+    }
+    It 'reads Fedora''s release list' {
+        Mock Get-WebText { '[{"link":"https://download.fedoraproject.org/pub/Fedora-Workstation-Live-44-1.7.x86_64.iso","sha256":"' + $hash + '"}]' }
+        (Find-OfficialSha256 'Fedora-Workstation-Live-44-1.7.x86_64.iso').Sha256 | Should -Be $hash.ToUpperInvariant()
+    }
+    It 'finds nothing when the file isn''t listed' {
+        Mock Get-WebText { "$hash *ubuntu-26.04-desktop-amd64.iso" }
+        Find-OfficialSha256 'ubuntu-26.04.1-desktop-amd64.iso' | Should -BeNullOrEmpty
+    }
+    It 'says it matches' {
+        Mock Find-OfficialSha256 { [pscustomobject]@{ Sha256 = $hash.ToUpperInvariant(); Source = 'releases.ubuntu.com' } }
+        Mock Get-LockedIsoSha256 { $hash.ToUpperInvariant() }
+        $result = Test-OwnIso 'C:\isos\ubuntu-26.04.1-desktop-amd64.iso'
+        $result.Result | Should -Be 'match'
+        $result.Source | Should -Be 'releases.ubuntu.com'
+    }
+    It 'refuses a file with an official name and the wrong contents, before the disk changes' {
+        Mock Find-OfficialSha256 { [pscustomobject]@{ Sha256 = $hash.ToUpperInvariant(); Source = 'releases.ubuntu.com' } }
+        Mock Get-LockedIsoSha256 { 'EF' * 32 }
+        Mock Unlock-Iso { }
+        { Test-OwnIso 'C:\isos\ubuntu-26.04.1-desktop-amd64.iso' } | Should -Throw '*doesn''t match the checksum releases.ubuntu.com publishes*'
+        Should -Invoke Unlock-Iso -Times 1
+    }
+    It 'carries on, and says so, when there''s nothing to check against' {
+        Mock Find-OfficialSha256 { }
+        Mock Get-LockedIsoSha256 { throw 'should not hash' }
+        (Test-OwnIso 'C:\isos\my-remix.iso').Result | Should -Be 'unknown'
+    }
+    It 'carries on when the server can''t be reached' {
+        Mock Find-OfficialSha256 { throw 'offline' }
+        (Test-OwnIso 'C:\isos\ubuntu-26.04.1-desktop-amd64.iso').Result | Should -Be 'unknown'
+    }
+}

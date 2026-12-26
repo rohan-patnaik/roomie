@@ -23,6 +23,7 @@ function Invoke-Install([string]$DistroId, [string]$IsoPath, [int]$LinuxGB, [str
     }
     $diskChanged = $false
 
+    $ownIso = $null
     if (-not $IsoPath) {
         Set-Stage 1
         Set-Status "Finding the latest $($distro.Name) on $($distro.Source)..."
@@ -37,6 +38,7 @@ function Invoke-Install([string]$DistroId, [string]$IsoPath, [int]$LinuxGB, [str
     } else {
         # The user's own file: held open so it can't change between being read and being copied.
         Lock-Iso $IsoPath
+        $ownIso = Test-OwnIso $IsoPath
     }
 
     try {
@@ -66,6 +68,7 @@ function Invoke-Install([string]$DistroId, [string]$IsoPath, [int]$LinuxGB, [str
             DiskGuid = $disk.Guid; DiskName = Get-DiskLabel $disk; DiskGB = Get-DiskGB $disk
             OnWindowsDisk = $plan.DiskNumber -eq (Get-WindowsPartition).DiskNumber
             TargetKind = $plan.Kind; TargetLetter = $plan.Letter; TargetOffset = $plan.TargetOffset; AlongsideOk = $null
+            OwnIsoCheck = if ($ownIso) { $ownIso.Result } else { $null }
         }
         $diskChanged = $true
         Save-State $state

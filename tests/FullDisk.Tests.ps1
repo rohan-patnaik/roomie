@@ -385,6 +385,7 @@ Describe 'Invoke-Install with -FullDisk' {
         # The ISO paths here are made up, so there's no file to hold open.
         Mock Lock-Iso { }
         Mock Unlock-Iso { }
+        Mock Test-OwnIso { [pscustomobject]@{ Result = 'unknown'; Source = $null } }
         Mock Test-System { }
         Mock Get-InstallStatus { 'none' }
         Mock Get-Distro { New-Offered }
